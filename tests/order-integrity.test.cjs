@@ -41,7 +41,7 @@ test("pickup orders do not expose dispatch calls to action",()=>{
   const success=read("js/order-success.js");
   const payment=read("js/payment.js");
   const tracking=read("js/order-tracking.js");
-  assert.match(success,/order\?\.fulfillment==="Pickup"/);
+  assert.match(success,/current\.coldChainRequired/);
   assert.match(success,/dispatchLink\.style\.display="none"/);
   assert.match(payment,/tracking\.fulfillment==="Pickup"/);
   assert.match(tracking,/o\.fulfillment==="Delivery"\?/);
@@ -55,5 +55,5 @@ test("stock transaction uses explicit productRef handles",()=>{
   assert.match(src,/records\.push\(\{productId,items,productRef,data:snap\.data\(\)\}\)/);
   assert.match(src,/tx\.update\(w\.productRef,w\.data\)/);
   assert.doesNotMatch(src,/\bconst ref=doc\(db,"products"/);
-  assert.match(html,/admin-orders\.js\?v=20261227-fulfilment/);
+  assert.match(html,/admin-orders\.js\?v=20261227-immediate-stock/);
 });

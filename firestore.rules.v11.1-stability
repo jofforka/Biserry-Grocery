@@ -94,7 +94,10 @@ service cloud.firestore {
         )
         && request.resource.data.paymentMethod == 'Bank Transfer'
         && request.resource.data.orderStatus == 'Pending'
+        && (!exists(/databases/$(database)/documents/app_config/checkout)
+            || get(/databases/$(database)/documents/app_config/checkout).data.get('mode','manual') != 'immediate-v1')
         && request.resource.data.paymentReady == false
+        && !request.resource.data.keys().hasAny(['reservationState','reservationExpiresAt','stockDeducted','stockRestored','reservedStock'])
         && !exists(/databases/$(database)/documents/orderTracking/$(orderId))
         && existsAfter(/databases/$(database)/documents/orderTracking/$(orderId))
         && request.resource.data.coldChainRequired is bool
@@ -177,18 +180,32 @@ service cloud.firestore {
     }
     function paymentReadyForOrder(orderId) {
       return get(/databases/$(database)/documents/orders/$(orderId)).data.get('paymentReady',true) == true
-        && get(/databases/$(database)/documents/orders/$(orderId)).data.orderStatus != 'Cancelled';
+        && get(/databases/$(database)/documents/orders/$(orderId)).data.orderStatus != 'Cancelled'
+        && (get(/databases/$(database)/documents/orders/$(orderId)).data.get('reservationState','Legacy') == 'Legacy'
+            || get(/databases/$(database)/documents/orders/$(orderId)).data.reservationState == 'Consumed'
+            || (get(/databases/$(database)/documents/orders/$(orderId)).data.reservationState == 'Held'
+                && request.time <= get(/databases/$(database)/documents/orders/$(orderId)).data.reservationExpiresAt));
     }
     function customerDispatchAllowed(orderId) {
       return paymentReadyForOrder(orderId)
         && get(/databases/$(database)/documents/orders/$(orderId)).data.get('coldChainRequired',false) == false
         && get(/databases/$(database)/documents/orders/$(orderId)).data.get('fulfillment','Delivery') == 'Delivery';
     }
+    function validReservationProofTime(orderId) {
+      let order = get(/databases/$(database)/documents/orders/$(orderId)).data;
+      return order.get('reservationState','Legacy') == 'Legacy'
+        || (order.reservationState == 'Held'
+            && order.paymentStatus != 'Paid'
+            && request.resource.data.submittedAt == request.time
+            && request.resource.data.updatedAt == request.time
+            && request.time <= order.reservationExpiresAt);
+    }
     match /paymentProofs/{orderId} {
       allow get: if isAdmin() || validOrderRequester(orderId);
       allow list: if isAdmin();
       allow create: if validOrderRequester(orderId)
                     && paymentReadyForOrder(orderId)
+                    && validReservationProofTime(orderId)
                     && request.resource.data.orderId == orderId
                     && request.resource.data.amount == get(/databases/$(database)/documents/orders/$(orderId)).data.total
                     && request.resource.data.status == 'Awaiting Verification'
@@ -198,6 +215,7 @@ service cloud.firestore {
       allow update: if isAdmin()
                     || (validOrderRequester(orderId)
                         && paymentReadyForOrder(orderId)
+                        && validReservationProofTime(orderId)
                         && resource.data.status != 'Approved'
                         && request.resource.data.status == 'Awaiting Verification'
                         && request.resource.data.orderId == resource.data.orderId
@@ -440,6 +458,10 @@ service cloud.firestore {
       allow update: if (isAdmin() && validMarketAdminUpdate()) || validMarketQuoteResponse();
       allow delete: if isAdmin();
     }
+    match /checkoutReservations/{id} { allow read, write: if isAdmin(); }
+    match /checkoutReceipts/{id} { allow read, write: if false; }
+    match /checkoutRateLimits/{id} { allow read, write: if false; }
+    match /paymentReconciliations/{id} { allow read, write: if isAdmin(); }
     match /inventory_logs/{id} { allow read, create, update, delete: if isAdmin(); }
     match /supplierImports/{id} { allow read, create, update, delete: if isAdmin(); }
     match /catalogueExceptions/{id} { allow read, create, update, delete: if isAdmin(); }

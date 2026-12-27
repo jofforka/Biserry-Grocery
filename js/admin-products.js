@@ -16,6 +16,7 @@ import {
   updateDoc,
   deleteDoc,
   writeBatch,
+  runTransaction,
   serverTimestamp
 } from "./firebase-service.js";
 
@@ -703,10 +704,18 @@ form.addEventListener("submit", async (event) => {
     const {publicData,privateData}=splitProduct(productData);
     const target=editingId?doc(db,"products",editingId):doc(collection(db,"products"));
     const batch=writeBatch(db);
-    if(editingId)batch.update(target,publicData);
-    else batch.set(target,{...publicData,createdAt:serverTimestamp()});
-    batch.set(doc(db,"productOperations",target.id),{...privateData,updatedAt:serverTimestamp()},{merge:true});
-    await batch.commit();
+    if(editingId){
+      await runTransaction(db,async tx=>{
+        const latest=await tx.get(target);
+        if(!latest.exists())throw new Error("Product was removed.");
+        if(Number(latest.data().reservedStock||0)>0)throw new Error("This product has active reservations. Wait for them to settle before changing its stock or options.");
+        tx.update(target,publicData);tx.set(doc(db,"productOperations",target.id),{...privateData,updatedAt:serverTimestamp()},{merge:true});
+      });
+    }else{
+      batch.set(target,{...publicData,createdAt:serverTimestamp()});
+      batch.set(doc(db,"productOperations",target.id),{...privateData,updatedAt:serverTimestamp()},{merge:true});
+      await batch.commit();
+    }
     if (editingId) {
       await audit("product_updated",{productId:editingId,name:productData.name});
       alert("Product updated.");
@@ -804,7 +813,7 @@ window.deleteProduct = async function(id) {
   if (!confirm("Delete this product?")) return;
 
   try {
-    await deleteDoc(doc(db, "products", id));
+    await runTransaction(db,async tx=>{const ref=doc(db,"products",id),current=await tx.get(ref);if(Number(current.data()?.reservedStock||0)>0)throw new Error("Active reservations prevent deleting this product.");tx.delete(ref);});
     alert("Product deleted.");
     loadProducts();
   } catch (error) {

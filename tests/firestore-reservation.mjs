@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import {createFirestore} from "../checkout-worker/firestore.mjs";
+import {commitReservation,expireOne} from "../checkout-worker/reservation-service.mjs";
+import {normalizeRequest,HOLD_MS} from "../js/order-reservation-policy.js";
+const host=process.env.FIRESTORE_EMULATOR_HOST;
+if(!host||!/^127\.0\.0\.1:[0-9]+$|^localhost:[0-9]+$/.test(host))throw new Error("This test must use a loopback Firestore emulator.");
+const db=createFirestore({FIREBASE_PROJECT_ID:"demo-biserry-reservation"},"http://"+host);
+const fixture={name:"Fictional bag of rice",isActive:true,storefrontSection:"groceries",price:500,stock:50,availabilityMode:"confirmed",catalogueRevision:"fixture"};
+const now=new Date(),later=new Date(now.getTime()+HOLD_MS+1000);
+await db.transaction(async()=>({writes:[db.create("products/rice",fixture),db.create("products/last",{...fixture,name:"Last pack",stock:1}),db.create("products/proof",{...fixture,name:"Payment pending pack",stock:1}),db.create("app_config/payment",{bankName:"Fixture Bank",accountName:"Fictional shop",accountNumber:"1234567890"}),db.create("app_config/checkout",{mode:"immediate-v1"})],value:null}));
+function place(id,productId,digest=id,bucket=id){
+ const input=normalizeRequest({orderId:id,items:[{productId,quantity:1,price:500}],fulfillment:"Pickup",deliveryFee:0,customerName:"Fictional",customerPhone:"08000000000",note:"",preferences:{mode:"earliest"},buyerToken:"x".repeat(64)});
+ return commitReservation({db,input,buyer:{},tokenHash:"synthetic-token-"+id,digest,bucket,now});
+}
+const read=async path=>(await db.get([path])).get(path);
+const one=await place("rice-1","rice");assert.equal(one.paymentReady,true);assert.equal(one.total,500);assert.equal((await read("products/rice")).stock,49);
+await place("rice-1","rice");assert.equal((await read("products/rice")).stock,49);
+await assert.rejects(place("rice-1","rice","different"),/cannot be reused/i);
+const competing=await Promise.allSettled([place("last-a","last"),place("last-b","last")]);
+assert.equal(competing.filter(x=>x.status==="fulfilled").length,1,"exactly one buyer gets the final pack");
+assert.equal((await read("products/last")).stock,0);
+const winner=competing.find(x=>x.status==="fulfilled").value.orderId;
+assert.equal(await expireOne(winner,db,later),"expired");assert.equal((await read("products/last")).stock,1);
+assert.equal((await read("orderTracking/"+winner)).orderStatus,"Cancelled");
+assert.equal(await expireOne(winner,db,later),"missing");assert.equal((await read("products/last")).stock,1);
+await place("proof-1","proof");
+await db.transaction(async()=>({writes:[db.create("paymentProofs/proof-1",{status:"Awaiting Verification",submittedAt:now})],value:null}));
+assert.equal(await expireOne("proof-1",db,later),"held");assert.equal((await read("products/proof")).stock,0);
+assert.equal((await read("orders/proof-1")).reservationState,"Held");
+assert.equal((await read("orderTracking/rice-1")).customerPhone,undefined);
+console.log("Trusted REST transaction: 50→49, exact retry, reference collision, two concurrent shoppers on last unit, one release only, pending transfer retains reservation, no customer data in public tracking.");

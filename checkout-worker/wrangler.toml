@@ -1,0 +1,8 @@
+name = "biserry-checkout"
+main = "index.mjs"
+compatibility_date = "2026-12-27"
+workers_dev = true
+[vars]
+FIREBASE_PROJECT_ID = "biserry-groceries-os"
+[triggers]
+crons = ["*/10 * * * *"]

@@ -2,6 +2,7 @@ import { protectAdminPage } from "./admin-auth.js";
 import { db,collection,getDocs,getDoc,doc,updateDoc,setDoc,query,orderBy,limit,serverTimestamp,runTransaction } from "./firebase-service.js";
 import { splitOrderItems, buildFreshHandoff } from "./fulfilment-policy.js";
 import {validateOrderReview} from "./checkout-policy.js";
+import {settleReservedStock} from "./order-reservation-policy.js";
 protectAdminPage();
 
 const ordersTable=document.getElementById("ordersTable");
@@ -61,6 +62,9 @@ window.acceptOrderForPayment=async orderId=>{
     await runTransaction(db,async tx=>{
       const snap=await tx.get(orderRef);if(!snap.exists())throw new Error("Order not found.");
       const order=snap.data();if(order.paymentReady!==false||order.orderStatus!=="Pending"||order.paymentStatus!=="Unpaid")throw new Error("This request is no longer eligible.");
+      const paymentSnap=await tx.get(doc(db,"app_config","payment"));
+      const payment=paymentSnap.exists()?paymentSnap.data():{};
+      if(!payment.bankName||!payment.accountName||!payment.accountNumber)throw new Error("Confirm Biserry bank payment details before opening payment.");
       await validateOrderReview(order,{
         getProduct:async id=>{const s=await tx.get(doc(db,"products",id));return s.exists()?s.data():null},
         getZone:async id=>{if(!id)return null;const s=await tx.get(doc(db,"delivery_zones",id));return s.exists()?s.data():null}
@@ -68,7 +72,7 @@ window.acceptOrderForPayment=async orderId=>{
       tx.update(orderRef,{paymentReady:true,fulfilmentAcceptedAt:serverTimestamp(),updatedAt:serverTimestamp()});
       tx.set(trackingRef,{paymentReady:true,updatedAt:serverTimestamp()},{merge:true});
     });
-    await loadOrders();alert("Payment is now open. Contact the customer using the agreed order channels.");
+    await loadOrders();alert("Payment is now open on the customer’s order page. Contact the customer using the agreed order channels.");
   }catch(err){alert("Availability confirmation blocked: "+err.message)}
 };
 
@@ -191,6 +195,22 @@ window.updateOrderStatus=async(id,val)=>{
   if(val===current)return;
   try{
     if(val==="Cancelled"){
+      if(order.reservationState==="Held"){
+        if(!confirm("Cancel this unpaid reserved order and return its stock?"))return;
+        await runTransaction(db,async tx=>{
+          const trackingRef=doc(db,"orderTracking",id),proofRef=doc(db,"paymentProofs",id),queueRef=doc(db,"checkoutReservations",id);
+          const [live,proof,queue]=await Promise.all([tx.get(orderRef),tx.get(proofRef),tx.get(queueRef)]);
+          const o=live.data(),p=proof.exists()?proof.data():null;
+          if(o.reservationState!=="Held"||o.paymentStatus==="Paid"||p?.status==="Awaiting Verification"||p?.status==="Approved")throw new Error("Payment requires reconciliation before cancellation.");
+          const ids=[...new Set(o.items.map(i=>i.productId))],snaps=await Promise.all(ids.map(x=>tx.get(doc(db,"products",x))));
+          const patches=settleReservedStock(o,new Map(ids.map((x,i)=>[x,snaps[i].exists()?snaps[i].data():null])),{restore:true});
+          for(const [x,patch] of patches)tx.update(doc(db,"products",x),{...patch,updatedAt:serverTimestamp()});
+          tx.update(orderRef,{reservationState:"Cancelled",stockRestored:true,paymentReady:false,orderStatus:"Cancelled",updatedAt:serverTimestamp()});
+          tx.set(trackingRef,{reservationState:"Cancelled",paymentReady:false,orderStatus:"Cancelled",updatedAt:serverTimestamp()},{merge:true});
+          if(queue.exists())tx.delete(queueRef);
+        });
+        await loadOrders();return;
+      }
       if(current==="Delivered")throw new Error("Delivered orders cannot be cancelled.");
       if(order.stockDeducted&&!order.stockRestored){
         if(!confirm("This order already reduced inventory. Cancel it and restore all stock now?")){await loadOrders();return;}

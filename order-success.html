@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta name="robots" content="noindex,nofollow"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Order Received | Biserry Groceries</title><link rel="stylesheet" href="css/styles.css"><link rel="stylesheet" href="css/premium-v7.css?v=7.3"><link rel="stylesheet" href="css/checkout-v2.css?v=20261227"><meta name="theme-color" content="#0f4f2b"><link rel="stylesheet" href="css/customer-journey.css?v=20261227-journey"></head><body data-customer-page="order-success.html"><!-- CUSTOMER-SHELL:START -->
+<!DOCTYPE html><html lang="en"><head><meta name="robots" content="noindex,nofollow"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Order Received | Biserry Groceries</title><link rel="stylesheet" href="css/styles.css"><link rel="stylesheet" href="css/premium-v7.css?v=7.3"><link rel="stylesheet" href="css/checkout-v2.css?v=20261227-payment-clarity"><meta name="theme-color" content="#0f4f2b"><link rel="stylesheet" href="css/customer-journey.css?v=20261227-journey"></head><body data-customer-page="order-success.html"><!-- CUSTOMER-SHELL:START -->
 <a class="journeySkip" href="#customerContent">Skip to main content</a>
 <header class="topbar customerShell">
   <a class="customerBrand" href="index.html" aria-label="Biserry Groceries home"><img class="logo-img" src="assets/logo.png" alt="" width="42" height="42"><span><strong>Biserry</strong><small>Groceries</small></span></a>
@@ -8,12 +8,12 @@
 </header><div class="customerLocation"><a id="customerBack" class="customerBack" href="track-order.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5-7 7 7 7M7 12h13"/></svg><span data-back-label>Back to Track order</span></a><span class="customerPageName">Order received</span></div><div class="customerProgress" aria-label="Shopping steps"><span><b>1</b> Cart</span><span><b>2</b> Send order</span><span class="current" aria-current="step"><b>3</b> Track & pay</span></div>
 <!-- CUSTOMER-SHELL:END -->
 <main class="section" id="customerContent" tabindex="-1"><div class="trackPanel" style="text-align:center;margin-top:28px;max-width:800px;margin-inline:auto">
-<img src="assets/logo.png" alt="Biserry" style="width:76px"><span class="premiumStatusPill" style="margin:12px auto">Order reference</span>
-<h2 id="orderSuccessHeading">Order saved — what's next?</h2><p id="orderNumberText">Keep your order ID so you can track progress.</p>
-<div id="orderReleaseNote" class="checkoutNotice" style="text-align:left;margin:20px auto"><strong>Bank transfer only.</strong><br>Check your order confirmation and payment instructions. Biserry verifies payment and availability before product release.</div>
+<img src="assets/logo.png" alt="Biserry" style="width:76px"><span id="orderNextStatus" class="premiumStatusPill" style="margin:12px auto">Checking status</span>
+<h2 id="orderSuccessHeading">Your order</h2><p id="orderNumberText">Keep your order ID so you can track progress.</p>
+<div id="orderReleaseNote" class="checkoutNotice" role="status" style="text-align:left;margin:20px auto">Checking the order. Do not transfer yet.</div>
 <div id="orderPreferencesNote" class="checkoutNotice" hidden style="text-align:left;white-space:pre-line"></div>
 <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px">
-<a class="btn" id="trackOrderLink" href="track-order.html">Track my order →</a><a class="btn outline" id="payOrderLink" href="payment.html">Payment details</a><button class="btn outline" type="button" id="copyTrackingLink">Copy tracking link</button><a class="btn outline" id="dispatchOrderLink" href="dispatch.html">Delivery options</a>
+<a class="btn" id="trackOrderLink" href="track-order.html">Track my order →</a><a class="btn outline" id="payOrderLink" href="payment.html" style="display:none">Pay by bank transfer</a><button class="btn outline" id="orderCheckAgain" type="button">Check status</button><button class="btn outline" type="button" id="copyTrackingLink">Copy tracking link</button><a class="btn outline" id="dispatchOrderLink" href="dispatch.html" style="display:none">Delivery options</a>
 <a class="btn outline" href="shop.html">Keep shopping</a></div><details class="journeyMoreHelp"><summary>Need help with this order?</summary><div class="retentionActions"><a class="btn outline" id="primaryOrderWhatsApp" target="_blank" rel="noopener noreferrer">Contact Biserry on WhatsApp</a><a class="btn outline" id="backupOrderWhatsApp" target="_blank" rel="noopener noreferrer">Backup Contact</a></div></details>
 <p id="copyStatus" role="status" class="formNote"></p></div></main>
 
@@ -22,4 +22,4 @@
 <footer class="customerFooter"><strong>Biserry Groceries</strong><p>Amac Market, Abuja · Delivery &amp; pickup</p><p class="journeyContact">Support: +234 810 058 4211 · Orders: +234 811 810 3510</p><div><a href="shopping-help.html">Shopping help</a><a href="farmers-market.html#my-quotes">My price requests</a><a href="https://wa.me/2348100584211" target="_blank" rel="noopener noreferrer">WhatsApp support</a></div><small>Prices and availability are confirmed before payment. External partner sellers have separate checkout.</small></footer>
 <!-- CUSTOMER-FOOT:END -->
 <script type="module" src="js/customer-shell.js?v=20261227-journey"></script>
-<script type="module" src="js/order-success.js?v=20261227-checkout-v2"></script></body></html>
+<script type="module" src="js/order-success.js?v=20261227-immediate-stock"></script></body></html>

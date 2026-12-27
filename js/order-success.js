@@ -1,4 +1,5 @@
 import { BUSINESS } from "./firebase-config.js";
+import { watchOrderStatus } from "./order-status-watch.js";
 
 const params=new URLSearchParams(location.search);
 const reference=params.get("order")||"";
@@ -54,27 +55,47 @@ if(orderId){
 
 const savedOrder=lastOrder();
 const order=savedOrder?.orderId===orderId?savedOrder:null;
-if(order?.fulfillment==="Pickup"){
-  dispatchLink.style.display="none";
-  if(releaseNote)releaseNote.innerHTML="<strong>Bank transfer only.</strong><br>Your pickup order will be released after Biserry verifies your transfer.";
-}
+payLink.style.display="none";
+dispatchLink.style.display="none";
+const heading=document.getElementById("orderSuccessHeading");
+const badge=document.getElementById("orderNextStatus");
+const refresh=document.getElementById("orderCheckAgain");
+const statusMessage=(label,copy,canPay=false)=>{
+  badge.textContent=label;
+  releaseNote.textContent=copy;
+  payLink.style.display=canPay?"":"none";
+  trackLink.classList.toggle("outline",canPay);
+  payLink.classList.toggle("outline",!canPay);
+};
 if(!orderId){
-  document.getElementById("orderSuccessHeading").textContent="Order reference required";
+  heading.textContent="Order reference required";
   orderText.textContent="Open this page from checkout or enter your reference on Track Order.";
-  payLink.style.display="none";dispatchLink.style.display="none";copyButton.style.display="none";
-}else if(!order){
-  document.getElementById("orderSuccessHeading").textContent="Open your order details";
-  releaseNote.textContent="Use Track This Order to verify the reference and current payment status. Personal details from another order on this device are not reused.";
-  payLink.style.display="none";dispatchLink.style.display="none";
-}else if(order.orderNote){
-  preferencesNote.textContent=order.orderNote;preferencesNote.hidden=false;
-}
-if(order?.paymentReady===false){
-  releaseNote.textContent="Your order request is saved. Biserry will confirm physical stock and handover first. Check Track This Order; payment instructions stay locked until then.";payLink.style.display="none";dispatchLink.style.display="none";
-}
-if(order?.coldChainRequired){
-  releaseNote.textContent="Your request includes frozen food. Biserry must confirm stock and temperature-controlled handover before enabling payment. Check the tracking status. Do not arrange an independent rider for frozen items.";
-  dispatchLink.style.display="none";
+  copyButton.style.display="none";refresh.hidden=true;
+  statusMessage("Reference required","Track your order to view the latest status.");
+}else{
+  heading.textContent=order?"Order placed":"Your order";
+  if(order?.orderNote){preferencesNote.textContent=order.orderNote;preferencesNote.hidden=false}
+  const watcher=watchOrderStatus(orderId,{
+    onWaiting(){statusMessage("Checking status","Checking your order. Do not transfer yet. You can check status again if needed.");},
+    onUnavailable(message){statusMessage("Check status",message);},
+    onUpdate(current){
+      if(current.orderStatus==="Cancelled"){statusMessage("Order cancelled","Do not transfer. Contact Biserry if you need help.");return}
+      if(current.paymentStatus==="Paid"){statusMessage("Payment verified","Wait for Biserry to confirm preparation and handover.");return}
+      if(current.paymentStatus==="Awaiting Verification"){statusMessage("Checking transfer","We received your proof. Please do not pay again.");return}
+      if(current.paymentReady===true){
+        const expires=current.reservationExpiresAt?.toMillis?.()??Date.parse(current.reservationExpiresAt);
+        if(current.reservationState==="Held"&&(!expires||Date.now()>=expires)){statusMessage("Reservation expired","Do not transfer. Contact Biserry if you already paid.");return;}
+        statusMessage("Ready to pay","Your order is confirmed for payment. Pay "+money(current.total)+" by bank transfer using the payment details below.",true);return;
+      }
+      if(current.paymentReady===false){
+        statusMessage("Confirming your order",current.coldChainRequired?
+          "Biserry is arranging frozen-food handover. Payment details unlock here once stock and handover are confirmed.":
+          "Payment details unlock here once Biserry confirms stock and delivery or pickup. Do not transfer yet.");return;
+      }
+      statusMessage("Check your order","Open your tracking page to confirm the status of this earlier order before paying.");
+    }
+  });
+  refresh.addEventListener("click",()=>watcher.refresh());
 }
 copyButton.addEventListener("click",async()=>{
   try{await navigator.clipboard.writeText(new URL(trackLink.href,location.href).href);document.getElementById("copyStatus").textContent="Tracking link copied.";}catch{document.getElementById("copyStatus").textContent="Open Track This Order and copy the address from your browser.";}

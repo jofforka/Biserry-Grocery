@@ -45,6 +45,7 @@ apply.addEventListener("click",async()=>{
         const ref=doc(db,"products",id),privateRef=doc(db,"productOperations",id);
         const [p,ops]=await Promise.all([tx.get(ref),tx.get(privateRef)]);
         if(!p.exists())throw new Error("Product no longer exists.");
+        if(Number(p.data().reservedStock||0)>0)throw new Error("This product has active reservations; wait for settlement before replacing its price/stock snapshot.");
         const result=applyFreshPricePlan(p.data(),ops.exists()?ops.data():{},changes);
         if(result.publicChanged)tx.update(ref,{...result.publicData,updatedAt:serverTimestamp()});
         tx.set(privateRef,{...result.privateData,lastPriceListUpdate:serverTimestamp(),updatedAt:serverTimestamp()},{merge:true});

@@ -70,7 +70,7 @@ export function unitEconomics(cost,retail){
  if(!Number.isFinite(c)||c<=0||!Number.isFinite(r)||r<=0)return null;
  return {grossProfit:Math.round((r-c)*100)/100,grossMarginPct:Math.round((r-c)/r*10000)/100,actualMarkupPct:Math.round((r-c)/c*10000)/100};
 }
-const priceStock=p=>({name:p.name,sku:p.sku||"",category:p.category||"",storefrontSection:productSection(p),price:Number(p.price||0),stock:Number(p.stock||0),isActive:p.isActive===true,hasVariants:!!p.hasVariants,availabilityMode:p.availabilityMode||"",stockSnapshotDate:p.stockSnapshotDate||"",stockValidUntil:p.stockValidUntil||"",variants:(p.variants||[]).map(v=>({id:String(v.id),name:v.name,sku:v.sku||"",price:Number(v.price||0),stock:Number(v.stock||0),isActive:activeVariant(v),availabilityMode:v.availabilityMode||""}))});
+const priceStock=p=>({name:p.name,sku:p.sku||"",category:p.category||"",storefrontSection:productSection(p),price:Number(p.price||0),stock:Number(p.stock||0),reservedStock:Number(p.reservedStock||0),isActive:p.isActive===true,hasVariants:!!p.hasVariants,availabilityMode:p.availabilityMode||"",stockSnapshotDate:p.stockSnapshotDate||"",stockValidUntil:p.stockValidUntil||"",variants:(p.variants||[]).map(v=>({id:String(v.id),name:v.name,sku:v.sku||"",price:Number(v.price||0),stock:Number(v.stock||0),reservedStock:Number(v.reservedStock||0),isActive:activeVariant(v),availabilityMode:v.availabilityMode||""}))});
 export function catalogueFingerprint(p){return JSON.stringify(priceStock(p));}
 const bySku=(p,s)=>s&&publicSku(p.sku).toLowerCase()===publicSku(s).toLowerCase();
 function matchRow(row,products,section){

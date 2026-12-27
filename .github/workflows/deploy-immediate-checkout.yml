@@ -1,0 +1,41 @@
+name: Deploy Biserry immediate checkout worker (manual)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: biserry-immediate-checkout
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify reservation policy
+        run: node --test tests/immediate-checkout.test.cjs
+      - name: Deploy worker with scoped credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.BISERRY_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.BISERRY_CLOUDFLARE_ACCOUNT_ID }}
+          CHECKOUT_SA: ${{ secrets.BISERRY_CHECKOUT_SERVICE_ACCOUNT }}
+          TURNSTILE_SECRET: ${{ secrets.BISERRY_TURNSTILE_SECRET }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.BISERRY_FIREBASE_WEB_API_KEY }}
+          BUYER_RATE_PEPPER: ${{ secrets.BISERRY_CHECKOUT_RATE_PEPPER }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          TEMP_SECRETS="$RUNNER_TEMP/biserry-checkout-secrets.json"
+          trap 'rm -f "$TEMP_SECRETS"' EXIT
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          node -e 'const fs=require("fs"),a=JSON.parse(process.env.CHECKOUT_SA||"{}"),v={GOOGLE_SERVICE_ACCOUNT_EMAIL:a.client_email,GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY:a.private_key,TURNSTILE_SECRET:process.env.TURNSTILE_SECRET,FIREBASE_WEB_API_KEY:process.env.FIREBASE_WEB_API_KEY,BUYER_RATE_PEPPER:process.env.BUYER_RATE_PEPPER};if(a.project_id!=="biserry-groceries-os"||Object.values(v).some(x=>typeof x!=="string"||!x.trim())||v.BUYER_RATE_PEPPER.length<32)throw Error("Missing scoped checkout secrets");fs.writeFileSync(process.argv[1],JSON.stringify(v),{mode:0o600})' "$TEMP_SECRETS"
+          npx --yes wrangler@4.34.0 deploy --config checkout-worker/wrangler.toml
+          npx --yes wrangler@4.34.0 secret bulk "$TEMP_SECRETS" --config checkout-worker/wrangler.toml
+      - name: Verify service readiness without creating an order
+        run: |
+          curl --fail --silent --show-error https://biserry-checkout.jayofforka.workers.dev/health | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{let d=JSON.parse(s);if(d.service!=="biserry-checkout"||d.version!==1||d.configured!==true)process.exit(1)})'

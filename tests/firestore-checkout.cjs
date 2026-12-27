@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const dep=process.env.FIRESTORE_TEST_DEPS||"";
 const {initializeTestEnvironment,assertSucceeds,assertFails}=require(dep?path.join(dep,"@firebase/rules-unit-testing"):"@firebase/rules-unit-testing");
-const {doc,getDoc,setDoc,updateDoc,writeBatch}=require(dep?path.join(dep,"firebase","firestore"):"firebase/firestore");
+const {doc,getDoc,setDoc,updateDoc,writeBatch,serverTimestamp,Timestamp}=require(dep?path.join(dep,"firebase","firestore"):"firebase/firestore");
 (async()=>{
  const env=await initializeTestEnvironment({projectId:"demo-biserry-checkout",firestore:{rules:fs.readFileSync(path.join(__dirname,"..","firestore.rules.v11.1-stability"),"utf8")}});
  const guest=env.unauthenticatedContext().firestore(),buyer=env.authenticatedContext("fictional-buyer").firestore(),other=env.authenticatedContext("other").firestore(),admin=env.authenticatedContext("mFmTWqhWOxfxE9G0yHDuzZrmKy13").firestore();
@@ -43,6 +43,22 @@ const {doc,getDoc,setDoc,updateDoc,writeBatch}=require(dep?path.join(dep,"fireba
   await assertSucceeds(setDoc(doc(buyer,"orderTracking","legacy"),legacyTracking));
   await assertSucceeds(setDoc(doc(buyer,"paymentProofs","legacy"),{...proof,orderId:"legacy"}));
   await assertSucceeds(pair(guest,"pickup",{...order,customerUid:null,fulfillment:"Pickup",dispatchStatus:"Not Required",deliveryZoneId:null,deliveryZone:"",deliveryFee:0,commissionPercent:0,biserryCommission:0,riderEarning:0,total:1000},{...tracking,fulfillment:"Pickup",dispatchStatus:"Not Required",deliveryZoneId:null,deliveryZone:"",deliveryFee:0,commissionPercent:0,biserryCommission:0,riderEarning:0,total:1000}));
+  // New reservation metadata is exclusively trusted-server created; legacy order creation closes when immediate mode is enabled.
+  await assertFails(pair(buyer,"forgedReservation",{...order,reservationState:"Held",stockDeducted:true},tracking));
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.firestore();await setDoc(doc(db,"app_config","checkout"),{mode:"immediate-v1"});
+    const future=Timestamp.fromMillis(Date.now()+60*60*1000),past=Timestamp.fromMillis(Date.now()-60*1000);
+    const make=expiry=>({...order,paymentReady:true,reservationState:"Held",reservationExpiresAt:expiry,stockDeducted:true,stockRestored:false});
+    await setDoc(doc(db,"orders","reserved"),make(future));
+    await setDoc(doc(db,"orders","expiredReservation"),make(past));
+    await setDoc(doc(db,"checkoutReceipts","reserved"),{tokenHash:"synthetic"});
+  });
+  await assertFails(pair(buyer,"staleManual",order,tracking));
+  await assertFails(getDoc(doc(buyer,"checkoutReceipts","reserved")));
+  await assertFails(setDoc(doc(buyer,"checkoutReservations","forged"),{orderId:"forged"}));
+  await assertFails(setDoc(doc(buyer,"paymentProofs","reserved"),{...proof,orderId:"reserved"}));
+  await assertSucceeds(setDoc(doc(buyer,"paymentProofs","reserved"),{...proof,orderId:"reserved",submittedAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+  await assertFails(setDoc(doc(buyer,"paymentProofs","expiredReservation"),{...proof,orderId:"expiredReservation",submittedAt:serverTimestamp(),updatedAt:serverTimestamp()}));
   console.log("Checkout Firestore: atomic mirrored order, owner privacy, tamper denial, cold-chain zone denial, pre-confirmation payment gate, pre-existing legacy compatibility, guest pickup passed");
  }finally{await env.cleanup();}
 })().catch(err=>{console.error(err);process.exit(1)});
