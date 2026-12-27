@@ -91,6 +91,17 @@ export const onSnapshot=(ref,options,cb,err)=>{
   await page.goto(base+"/track-order.html?order=order-1");await page.locator("#trackOrderResult").waitFor({state:"visible"});assert.match(await page.locator("#trackOrderResult").innerText(),/Awaiting stock & handover confirmation/);
   await page.goto(base+"/admin/orders.html");await page.getByRole("button",{name:"Confirm availability & open payment"}).click();await page.waitForFunction(()=>document.getElementById("ordersTable").innerText.includes("Availability and handover accepted"));
   await page.goto(base+"/order-success.html?order=order-1");await page.locator("#payOrderLink").waitFor({state:"visible"});await page.locator("#payOrderLink").click();await page.locator("#paymentProofForm").waitFor({state:"visible"});assert.match(await page.locator("#paymentBankDetails").innerText(),/Fixture Bank/);
+  // A received transfer proof must suppress every pay-again action, including tracking.
+  // This is a fictional status update only (no payment or receipt submission).
+  await updateTracking({paymentStatus:"Awaiting Verification"});
+  await page.reload();await page.waitForFunction(()=>document.getElementById("paymentStatusPill").textContent==="Awaiting Verification");
+  assert.equal(await page.locator("#paymentProofForm").isVisible(),false);
+  assert.doesNotMatch(await page.locator("#paymentBankDetails").innerText(),/Fixture Bank|1234567890/);
+  await page.goto(base+"/order-success.html?order=order-1");await page.waitForFunction(()=>document.getElementById("orderNextStatus").textContent==="Checking transfer");
+  assert.equal(await page.locator("#payOrderLink").isVisible(),false);
+  await page.goto(base+"/track-order.html?order=order-1");await page.locator("#trackOrderResult").waitFor({state:"visible"});
+  assert.match(await page.locator("#trackOrderResult").innerText(),/Transfer proof received/);
+  assert.equal(await page.getByRole("link",{name:"Pay by bank transfer",exact:true}).count(),0);
   await page.goto(base+"/admin/delivery-zones.html");await page.locator('[data-edit="zone1"]').click();assert.equal(await page.locator("#zoneColdChainAvailable").isChecked(),false);
   await page.locator("#zoneColdChainAvailable").check();await page.locator("#saveZoneBtn").click();await page.waitForFunction(()=>document.getElementById("zoneStatus").textContent==="Delivery zone saved.");
   const zoneWrites=await page.evaluate(()=>JSON.parse(localStorage.getItem("__checkoutWrites")).filter(w=>w.collection==="delivery_zones"));assert.equal(zoneWrites.at(-1).data.coldChainAvailable,true);assert.equal(zoneWrites.at(-1).id,"zone1");
