@@ -83,6 +83,8 @@ if(!orderId){
       if(current.paymentStatus==="Paid"){statusMessage("Payment verified","Wait for Biserry to confirm preparation and handover.");return}
       if(current.paymentStatus==="Awaiting Verification"){statusMessage("Checking transfer","We received your proof. Please do not pay again.");return}
       if(current.paymentReady===true){
+        const expires=current.reservationExpiresAt?.toMillis?.()??Date.parse(current.reservationExpiresAt);
+        if(current.reservationState==="Held"&&(!expires||Date.now()>=expires)){statusMessage("Reservation expired","Do not transfer. Contact Biserry if you already paid.");return;}
         statusMessage("Ready to pay","Your order is confirmed for payment. Pay "+money(current.total)+" by bank transfer using the payment details below.",true);return;
       }
       if(current.paymentReady===false){

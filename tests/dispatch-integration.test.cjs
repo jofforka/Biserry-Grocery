@@ -55,5 +55,5 @@ test("dispatch rules prevent riders from self-settling and earning early",()=>{
 });
 
 test("service worker rotates cache for final launch",()=>{
-  assert.match(read("service-worker.js"),/biserry-groceries-v18-checkout-clarity/);
+  assert.match(read("service-worker.js"),/biserry-groceries-v19-immediate-stock/);
 });

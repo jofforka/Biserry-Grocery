@@ -111,6 +111,24 @@ export const onSnapshot=(ref,options,cb,err)=>{
   const pending=await page.evaluate(()=>JSON.parse(localStorage.getItem("__checkoutWrites")).find(w=>w.collection==="orders").data);
   assert.equal(pending.total,200);assert.equal(pending.paymentReady,false);
   await page.goto(base+"/payment.html?order=order-1");await page.waitForFunction(()=>document.getElementById("paymentStatusPill").textContent==="Awaiting confirmation");assert.equal(await page.locator("#paymentProofForm").isVisible(),false);
+  // Immediate mode: fictional browser endpoint only; never send a real order or transfer.
+  await page.evaluate(()=>{localStorage.setItem("__checkoutWrites",JSON.stringify([{collection:"app_config",id:"checkout",data:{mode:"immediate-v1",apiUrl:"https://biserry-checkout.jayofforka.workers.dev",turnstileSiteKey:"fixture-key"}}]));sessionStorage.clear();});
+  await page.route("https://challenges.cloudflare.com/turnstile/v0/api.js*",route=>route.fulfill({contentType:"application/javascript",body:"window.turnstile={render:(el,o)=>{queueMicrotask(()=>o.callback('fixture-proof'));return 'fixture-widget'},reset:()=>{}}"}));
+  let reservedCall=0;await page.route("https://biserry-checkout.jayofforka.workers.dev/v1/reserve",async route=>{
+    const headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,authorization","access-control-allow-methods":"POST,OPTIONS"};
+    if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
+    reservedCall++;const q=route.request().postDataJSON();assert.equal(q.items.length,1);assert.equal(q.items[0].quantity,1);assert.equal(q.items[0].price,500);assert.equal(q.turnstileToken,"fixture-proof");assert.equal(q.fulfillment,"Pickup");
+    const when=new Date(Date.now()+25*60*1000).toISOString(),result={orderId:q.orderId,items:[{productId:"rice",name:"Rice",quantity:1,price:500}],total:500,productTotal:500,deliveryFee:0,paymentReady:true,reservationExpiresAt:when};
+    await page.evaluate(({id,when})=>{const writes=JSON.parse(localStorage.getItem("__checkoutWrites"));writes.push({collection:"orderTracking",id,data:{orderStatus:"Pending",paymentStatus:"Unpaid",paymentReady:true,deliveryReleaseStatus:"Locked",reservationState:"Held",reservationExpiresAt:when,total:500,fulfillment:"Pickup"}});localStorage.setItem("__checkoutWrites",JSON.stringify(writes));},{id:q.orderId,when});
+    return route.fulfill({contentType:"application/json",headers,body:JSON.stringify(result)});
+  });
+  await basket(["rice"]);await page.locator("#fulfillment").selectOption("Pickup");await page.locator("#customerName").fill("Fictional immediate shopper");await page.locator("#customerPhone").fill("08000000000");
+  await page.waitForFunction(()=>!document.getElementById("placeOrderBtn").disabled&&document.getElementById("placeOrderBtn").textContent==="Place order & pay");await page.locator("#placeOrderBtn").click();
+  await page.waitForURL(/payment\.html\?order=[0-9a-f-]+/);await page.locator("#paymentProofForm").waitFor({state:"visible"});
+  assert.equal(reservedCall,1);assert.match(await page.locator("#paymentBankDetails").innerText(),/Fixture Bank[\s\S]*1234567890/);assert.match(await page.locator("#reservationDeadline").innerText(),/reserved until/);
+  const wa=await page.locator("#paymentOrderWhatsApp").getAttribute("href");assert.ok(wa.startsWith("https://wa.me/2348118103510?text="));assert.match(decodeURIComponent(wa),/Rice × 1/);assert.equal(await page.context().pages().length,1);
+  // Now show confirmed-only products in the actual customer Shop.
+  await page.goto(base+"/shop.html?source=groceries");await page.locator("[data-product-id=rice]").waitFor();assert.equal(await page.locator("[data-product-id=stale]").count(),0);
   assert.equal(errors.length,0,errors.join("\n"));console.log("Mobile checkout acceptance: legacy ordinary request with payment locked, expired & pre-order hold, known-zone cold-chain gate, pickup, exact total, requested date and substitutions, atomic order/tracking, private notes, payment blocked then enabled by explicit admin confirmation.");
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

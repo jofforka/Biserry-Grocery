@@ -1,10 +1,12 @@
 import {auth,db,collection,getDocs,serverTimestamp,onAuthStateChanged,doc,getDoc,query,where,writeBatch} from "./firebase-service.js";
 import {getCartForCheckout,getCartTotalForCheckout,clearCartAfterOrder} from "./store.js";
 import {productSection} from "./catalogue-sections.js";
+import {checkoutConfiguration,newBuyerToken,reserveOrder,mountCheckoutVerification} from "./immediate-checkout.js";
 import {eligibleZone,formatOrderNote,getPreferences,localDateString,validateColdFulfilment,validateLine,verifiedLineName} from "./checkout-policy.js";
 
 const byId=id=>document.getElementById(id);
 const form=byId("checkoutForm"),customerName=byId("customerName"),customerPhone=byId("customerPhone"),fulfillment=byId("fulfillment"),deliveryZone=byId("deliveryZone"),deliveryAddress=byId("deliveryAddress"),orderNote=byId("orderNote"),submit=byId("placeOrderBtn"),errorBox=byId("checkoutError");
+let immediateConfig=null,configurationReady=false,verificationToken="",resetVerification=null;
 let signedInUser=null,zones=[],selectedZone=null,zoneLoaded=false,zoneError=false,cartVerified=false,requiresColdChain=false,submitting=false,verificationError="",checkingCart=false,lastCartKey="";
 const money=a=>new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:0}).format(Number(a||0));
 const setError=message=>{errorBox.textContent=message||"";errorBox.hidden=!message;};
@@ -37,7 +39,7 @@ function recalc(){
   if(requiresColdChain)byId("coldChainNote").textContent=delivery
     ?selectedZone?.coldChainAvailable===true?"This zone is marked for temperature-controlled delivery. Biserry will confirm handover arrangements.":"Temperature-controlled delivery is not confirmed for this zone. Choose pickup or contact Biserry for arrangements."
     :"Arrange prompt pickup and suitable insulated transport after Biserry confirms readiness.";
-  submit.disabled=submitting||checkingCart||!cartVerified||!getCartForCheckout().length||(delivery&&(!zoneLoaded||!selectedZone||requiresColdChain&&selectedZone.coldChainAvailable!==true))||(requiresColdChain&&!byId("coldChainAck").checked);
+  submit.disabled=!configurationReady||(immediateConfig?.immediate&&!verificationToken)||submitting||checkingCart||!cartVerified||!getCartForCheckout().length||(delivery&&(!zoneLoaded||!selectedZone||requiresColdChain&&selectedZone.coldChainAvailable!==true))||(requiresColdChain&&!byId("coldChainAck").checked);
   return{productTotal,fee,total};
 }
 function syncFulfillment(){
@@ -55,7 +57,7 @@ async function validateCart(cart){
     const snap=cache.get(productId),product=snap.exists()?snap.data():null;
     const key=JSON.stringify([productId,item.variantId||""]),previousQuantity=seen.get(key)||0;
     let checked;
-    try{checked=validateLine(product,item,previousQuantity,"request");}catch(error){throw new Error(`${product?.name||item.name||"Product"}: ${error.message}`);}
+    try{checked=validateLine(product,item,previousQuantity,immediateConfig?.immediate?true:"request");}catch(error){throw new Error(`${product?.name||item.name||"Product"}: ${error.message}`);}
     seen.set(key,previousQuantity+checked.quantity);
     verified.push({...item,name:verifiedLineName(product,item),quantity:checked.quantity,price:checked.price,collection:productSection(product),coldChainRequired:checked.coldChainRequired});
   }
@@ -63,21 +65,21 @@ async function validateCart(cart){
 }
 async function verifyVisibleCart(){
   if(checkingCart||submitting)return;
-  const cart=getCartForCheckout(),key=cartKey(cart);
+  const cart=getCartForCheckout(),key=cartKey(cart),mode=immediateConfig?.immediate===true;
   if(lastCartKey===key)return;lastCartKey=key;cartVerified=false;checkingCart=true;setError("");recalc();
   try{
     const verified=await validateCart(cart);
     requiresColdChain=verified.some(i=>i.coldChainRequired);cartVerified=verified.length>0;verificationError=cartVerified?"":"Your cart is empty. Visit the shop to add items.";
     if(verificationError)setError(verificationError);
   }catch(e){requiresColdChain=false;verificationError=e.message;setError(verificationError);}
-  finally{checkingCart=false;recalc();if(cartKey(getCartForCheckout())!==key)verifyVisibleCart();}
+  finally{checkingCart=false;recalc();if(cartKey(getCartForCheckout())!==key||mode!==(immediateConfig?.immediate===true)){lastCartKey="";verifyVisibleCart();}}
 }
 function orderTrackingFields(order){
   // No names, phones, addresses, preferences or notes in the public tracking document.
   const {orderStatus,paymentStatus,paymentReady,coldChainRequired,deliveryReleaseStatus,dispatchStatus,fulfillment,total,deliveryZoneId,deliveryZone,deliveryFee,commissionPercent,biserryCommission,riderEarning}=order;
   return {orderStatus,paymentStatus,paymentReady,coldChainRequired,deliveryReleaseStatus,dispatchStatus,fulfillment,total,deliveryZoneId,deliveryZone,deliveryFee,commissionPercent,biserryCommission,riderEarning,createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
 }
-function completeLocalOrder(order,orderId,key){
+function completeLocalOrder(order,orderId,key,destination="order-success.html"){
   try{
     if(byId("rememberCustomer").checked)localStorage.setItem("biserryCustomerDetails",JSON.stringify({name:order.customerName,phone:order.customerPhone,address:order.deliveryAddress}));
     else localStorage.removeItem("biserryCustomerDetails");
@@ -86,13 +88,37 @@ function completeLocalOrder(order,orderId,key){
   }catch{}
   persistPending(null);
   if(cartKey(getCartForCheckout())===key){try{clearCartAfterOrder()}catch{}}
-  location.href=`order-success.html?order=${encodeURIComponent(orderId)}`;
+  location.href=`${destination}?order=${encodeURIComponent(orderId)}`;
 }
 hydrateLocalCustomer();loadZones();syncFulfillment();syncSchedule();
+async function prepareCheckout(){
+ try{
+   immediateConfig=await checkoutConfiguration();configurationReady=true;
+   if(immediateConfig.immediate){
+     const earlier=pendingOrder();
+     if(earlier?.buyerToken&&earlier.cartKey===cartKey(getCartForCheckout())){
+       const snap=await getDoc(doc(db,"orderTracking",earlier.orderId));
+       if(!snap.metadata?.fromCache&&snap.exists()){
+         persistPending(null);clearCartAfterOrder();
+         location.href=`${snap.data().paymentReady===true?"payment.html":"track-order.html"}?order=${encodeURIComponent(earlier.orderId)}`;return;
+       }
+     }
+     byId("checkoutPaymentBadge").textContent="Pay now";
+     byId("checkoutPaymentTiming").textContent="Secure stock reservation";
+     byId("checkoutBankDetails").textContent="Place your order to reserve your items and immediately see the bank account and exact amount.";
+     byId("checkoutSubmitNote").textContent="Stock is reserved before payment. No transfer is taken automatically.";
+     submit.textContent="Place order & pay";
+     const element=byId("checkoutVerification");element.hidden=false;
+     resetVerification=await mountCheckoutVerification(element,immediateConfig.siteKey,token=>{verificationToken=token;recalc()});
+   }
+   lastCartKey="";verifyVisibleCart();
+ }catch(e){configurationReady=false;setError(e.message)}
+ finally{recalc()}
+}
+prepareCheckout();
 fulfillment.addEventListener("change",syncFulfillment);deliveryZone.addEventListener("change",()=>{byId("coldChainAck").checked=false;recalc()});
 byId("timingMode").addEventListener("change",syncSchedule);byId("coldChainAck").addEventListener("change",recalc);
 onAuthStateChanged(auth,user=>{signedInUser=user||null;if(user)hydrateAccount(user)});
-verifyVisibleCart();
 new MutationObserver(()=>{verifyVisibleCart();recalc()}).observe(byId("checkoutPreview"),{childList:true,subtree:true});
 form.addEventListener("submit",async event=>{
   event.preventDefault();if(submitting)return;
@@ -106,6 +132,26 @@ form.addEventListener("submit",async event=>{
     const preferences=getPreferences({mode:byId("timingMode").value,date:byId("requestedDate").value,window:byId("requestedWindow").value,substitutions:byId("substitutionPreference").value});
     const note=orderNote.value,coldAck=byId("coldChainAck").checked;
     const existing=pendingOrder();
+    if(immediateConfig?.immediate){
+      if(existing&&(!existing.buyerToken||existing.cartKey!==key))throw new Error("An earlier order attempt needs reconciliation. Track "+existing.orderId+" or contact Biserry before placing a different order.");
+      const orderId=existing?.orderId||crypto.randomUUID(),buyerToken=existing?.buyerToken||newBuyerToken();
+      persistPending({orderId,cartKey:key,buyerToken});
+      try{
+       const result=await reserveOrder(immediateConfig,{orderId,buyerToken,turnstileToken:verificationToken,items:cart.map(i=>({productId:i.productId,variantId:i.variantId||null,quantity:Number(i.quantity),price:Number(i.price)})),...customer,fulfillment:chosenFulfilment,deliveryZoneId:chosenZone,deliveryFee:chosenFulfilment==="Delivery"?chosenFee:0,note,preferences:{mode:preferences.timingMode,date:preferences.requestedDate,window:preferences.requestedWindow,substitutions:preferences.substitutionPreference},coldAck},signedInUser);
+       if(!result.paymentReady){location.href="track-order.html?order="+encodeURIComponent(orderId);persistPending(null);return}
+       completeLocalOrder({...customer,customerUid:signedInUser?.uid||null,fulfillment:chosenFulfilment,deliveryZone:chosenFulfilment==="Delivery"?selectedZone?.zone||selectedZone?.zoneName||selectedZone?.name||"":"",items:result.items,total:result.total,productTotal:result.productTotal,deliveryFee:result.deliveryFee,paymentReady:true,reservationExpiresAt:result.reservationExpiresAt,orderNote:formatOrderNote(note,preferences,requiresColdChain)},orderId,key,"payment.html");
+       return;
+      }catch(e){
+        if([400,401,409,429].includes(e.status)){
+          // Check whether the order was actually committed before allowing a fresh reference.
+          try{const snap=await getDoc(doc(db,"orderTracking",orderId));
+            if(!snap.metadata?.fromCache&&snap.exists()){persistPending(null);clearCartAfterOrder();location.href=`${snap.data().paymentReady===true?"payment.html":"track-order.html"}?order=${encodeURIComponent(orderId)}`;return;}
+            if(!snap.metadata?.fromCache&&!snap.exists())persistPending(null);
+          }catch{}
+        }
+        verificationToken="";resetVerification?.();throw e;
+      }
+    }
     if(existing){
       const prior=await getDoc(doc(db,"orderTracking",existing.orderId));
       if(prior.exists()){persistPending(null);if(existing.cartKey===key){try{clearCartAfterOrder()}catch{}}location.href=`order-success.html?order=${encodeURIComponent(existing.orderId)}`;return;}
@@ -139,5 +185,5 @@ form.addEventListener("submit",async event=>{
     }
     completeLocalOrder(order,orderRef.id,key);
   }catch(error){setError(error.message);errorBox.scrollIntoView({block:"nearest"});}
-  finally{submitting=false;submit.textContent="Place order";recalc();}
+  finally{submitting=false;submit.textContent=immediateConfig?.immediate?"Place order & pay":"Place order";recalc();}
 });

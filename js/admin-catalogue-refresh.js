@@ -79,6 +79,7 @@ publish.addEventListener("click",async()=>{
      for(let i=0;i<all.length;i++){
        const r=all[i],snap=snaps[i];
        if(!snap.exists()||catalogueFingerprint(snap.data())!==r.fingerprint)throw new Error("A product changed while publishing. Nothing was committed; review again.");
+       if(Number(snap.data().reservedStock||0)>0)throw new Error("A product has active customer reservations. Complete or expire those reservations before replacing the stock count.");
      }
      const time=serverTimestamp();
      for(const u of plan.updates){

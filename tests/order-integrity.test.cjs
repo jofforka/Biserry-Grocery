@@ -55,5 +55,5 @@ test("stock transaction uses explicit productRef handles",()=>{
   assert.match(src,/records\.push\(\{productId,items,productRef,data:snap\.data\(\)\}\)/);
   assert.match(src,/tx\.update\(w\.productRef,w\.data\)/);
   assert.doesNotMatch(src,/\bconst ref=doc\(db,"products"/);
-  assert.match(html,/admin-orders\.js\?v=20261227-payment-clarity/);
+  assert.match(html,/admin-orders\.js\?v=20261227-immediate-stock/);
 });

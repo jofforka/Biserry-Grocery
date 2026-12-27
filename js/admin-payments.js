@@ -1,7 +1,8 @@
 import { protectAdminPage } from "./admin-auth.js";
-import { db, collection, query, orderBy, limit, onSnapshot, doc, getDoc, setDoc, writeBatch, serverTimestamp } from "./firebase-service.js";
+import { db, collection, query, orderBy, limit, onSnapshot, doc, getDoc, setDoc, writeBatch, runTransaction, serverTimestamp } from "./firebase-service.js";
 import { BUSINESS } from "./firebase-config.js";
 import {validateOrderReview} from "./checkout-policy.js";
+import {settleReservedStock} from "./order-reservation-policy.js";
 protectAdminPage();
 
 const table=document.getElementById("paymentsTable"),summary=document.getElementById("paymentQueueSummary"),settingsForm=document.getElementById("paymentSettingsForm"),alertsBtn=document.getElementById("enablePaymentAlerts");
@@ -77,12 +78,49 @@ async function validateOrderCommercials(order){
   if(expected!==storedProductTotal||expected+deliveryFee!==storedTotal)throw new Error("Order totals do not match the current catalogue.");
 }
 
+async function reviewReservedPayment(orderId,approved,reason,verifiedReference){
+  const orderRef=doc(db,"orders",orderId),proofRef=doc(db,"paymentProofs",orderId),trackingRef=doc(db,"orderTracking",orderId),dispatchRef=doc(db,"dispatchRequests",orderId),queueRef=doc(db,"checkoutReservations",orderId);
+  const reference=String(verifiedReference||"").trim().toUpperCase();
+  if(approved&&(!reference||reference.length>150))throw new Error("Enter the bank-confirmed transaction reference to avoid duplicate approval.");
+  const digest=approved?Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(reference)))).map(v=>v.toString(16).padStart(2,"0")).join(""):"";
+  return runTransaction(db,async tx=>{
+    const [o,p,dispatch,queue]=await Promise.all([tx.get(orderRef),tx.get(proofRef),tx.get(dispatchRef),tx.get(queueRef)]);
+    if(!o.exists()||!p.exists())throw new Error("Order or proof missing.");
+    const order=o.data(),proof=p.data();
+    if(order.reservationState!=="Held"||order.orderStatus==="Cancelled"||order.paymentStatus==="Paid"||proof.status!=="Awaiting Verification")throw new Error("The reservation or payment is no longer eligible.");
+    if(Number(proof.amount)!==Number(order.total))throw new Error("Transfer amount does not match the locked order total.");
+    const expiry=order.reservationExpiresAt?.toDate?.()||order.reservationExpiresAt,submitted=proof.submittedAt?.toDate?.()||proof.submittedAt;
+    if(approved&&(!(expiry instanceof Date)||!(submitted instanceof Date)||submitted>expiry))throw new Error("Payment proof arrived after the reservation expired. Reconcile manually; do not release.");
+    let patches=null,referenceRef=null;
+    if(approved){
+      referenceRef=doc(db,"paymentReconciliations",digest);
+      const used=await tx.get(referenceRef);if(used.exists())throw new Error("This verified bank reference was already used.");
+      const ids=[...new Set(order.items.map(i=>i.productId))];
+      const snaps=await Promise.all(ids.map(id=>tx.get(doc(db,"products",id))));
+      patches=settleReservedStock(order,new Map(ids.map((id,i)=>[id,snaps[i].exists()?snaps[i].data():null])),{restore:false});
+    }
+    const now=serverTimestamp(),paymentStatus=approved?"Paid":"Rejected",deliveryReleaseStatus=approved?"Authorized":"Locked";
+    if(approved){
+      for(const [id,patch] of patches)tx.update(doc(db,"products",id),{...patch,updatedAt:now});
+      tx.set(referenceRef,{orderId,confirmedAt:now});
+      if(queue.exists())tx.delete(queueRef);
+    }
+    tx.update(proofRef,{status:approved?"Approved":"Rejected",...(approved?{}:{rejectionReason:reason}),reviewedAt:now,updatedAt:now});
+    const patch={paymentStatus,deliveryReleaseStatus,paymentConfirmedAt:approved?now:null,updatedAt:now,...(approved?{reservationState:"Consumed",orderStatus:"Confirmed"}:{})};
+    tx.update(orderRef,patch);
+    tx.set(trackingRef,{paymentStatus,deliveryReleaseStatus,updatedAt:now,...(approved?{reservationState:"Consumed",orderStatus:"Confirmed"}:{})},{merge:true});
+    if(dispatch.exists())tx.update(dispatchRef,{paymentStatus,deliveryReleaseStatus,updatedAt:now});
+    return order;
+  });
+}
+
 async function reviewPayment(orderId,approved,reason=""){
   const proofRef=doc(db,"paymentProofs",orderId),orderRef=doc(db,"orders",orderId),trackingRef=doc(db,"orderTracking",orderId),dispatchRef=doc(db,"dispatchRequests",orderId);
   const [proofSnap,orderSnap,dispatchSnap]=await Promise.all([getDoc(proofRef),getDoc(orderRef),getDoc(dispatchRef)]);
   if(!proofSnap.exists())throw new Error("Payment proof not found.");
   if(!orderSnap.exists())throw new Error("Order not found.");
   const proof=proofSnap.data(),order=orderSnap.data();
+  if(order.reservationState){const bankRef=approved?prompt("Enter the unique reference from Biserry’s actual receiving-bank transaction (not merely a customer screenshot):",""):null;if(approved&&!bankRef)return Promise.reject(new Error("Bank verification reference required."));return reviewReservedPayment(orderId,approved,reason,bankRef);}
   if(proof.status!=="Awaiting Verification")throw new Error("This payment proof has already been reviewed.");
   if(Number(proof.amount||0)!==Number(order.total||0))throw new Error("Payment amount does not match the order total.");
   if(approved&&order.orderStatus==="Cancelled")throw new Error("Cancelled orders cannot be approved for release.");
