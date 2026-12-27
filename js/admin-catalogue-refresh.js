@@ -1,13 +1,14 @@
 import {protectAdminPage} from "./admin-auth.js";
 import {db,collection,getDocs,doc,runTransaction,serverTimestamp} from "./firebase-service.js";
 import {productSection} from "./catalogue-sections.js";
-import {parseSupplierList,planCatalogueRefresh,catalogueFingerprint} from "./catalogue-refresh-policy.js";
+import {parseSupplierList,planCatalogueRefresh,catalogueFingerprint,masterCandidates} from "./catalogue-refresh-policy.js";
 import {formatCsv} from "./fresh-price-policy.js";
 
 const $=id=>document.getElementById(id), section=$("refreshSection"),markup=$("refreshMarkup"),rounding=$("refreshRounding"),supplier=$("refreshSupplier"),file=$("refreshFile"),pasted=$("refreshPaste"),status=$("refreshStatus"),issues=$("refreshIssues"),table=$("refreshPreview"),retire=$("refreshRetire"),retireDetails=$("refreshRetireDetails"),complete=$("confirmCompleteList"),publish=$("publishRefresh"),preview=$("previewRefresh");
 const money=v=>new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:2}).format(v);
 const template=["name","option","sku","variantSku","productId","variantId","category","wholesaleCost","quantity","available","markupPct","sellingPrice","createNew"];
-let plan=null,sourceRows=null,options=null,busy=false;
+let plan=null,sourceRows=null,options=null,busy=false,masterIndexPromise=null;
+function loadMasterIndex(){if(!masterIndexPromise)masterIndexPromise=fetch("../assets/product-search-index.json?v=20261227").then(r=>{if(!r.ok)throw Error("Master catalogue unavailable");return r.json()}).then(d=>Array.isArray(d.products)?d.products:[]).catch(()=>{masterIndexPromise=null;return []});return masterIndexPromise;}
 function reset(){
   plan=null;sourceRows=null;options=null;complete.checked=false;publish.disabled=true;
   issues.replaceChildren();table.replaceChildren();retire.replaceChildren();retireDetails.hidden=true;
@@ -35,7 +36,7 @@ function render(result){
  if(result.errors.length){for(const err of result.errors)textItem(issues,err);setStatus("No changes applied. Correct "+result.errors.length+" issue(s) before publishing.");return;}
  for(const r of result.retire)textItem(retire,r.name);
  retireDetails.hidden=!result.retire.length;
- setStatus(result.activeBefore+" currently active → "+result.published+" products listed. "+result.retire.length+" existing active products will be deactivated. Unlisted variants will be inactive; "+result.newItems.length+" genuinely new products will be added.");
+ setStatus(result.activeBefore+" currently active → "+result.published+" products listed. "+result.retire.length+" existing active products will be deactivated. Unlisted variants will be inactive; "+result.newItems.length+" catalogue candidates or explicitly new products will be added.");
 }
 const changeInputs=[section,markup,rounding,supplier,file,pasted];
 for(const e of changeInputs)e.addEventListener("input",()=>{if(plan){reset();setStatus("List or pricing settings changed; review the new selection.")}});
@@ -43,9 +44,10 @@ complete.addEventListener("change",sync);
 $("downloadRefreshTemplate").addEventListener("click",()=>downloadCsv("biserry-price-list-template.csv",[template]));
 $("downloadCatalogueTemplate").addEventListener("click",async()=>{
  try{
-  const items=(await readCatalogue()).filter(p=>productSection(p)===section.value);
+  const all=await readCatalogue(),items=all.filter(p=>productSection(p)===section.value),refs=masterCandidates(await loadMasterIndex(),section.value,all);
   const rows=items.flatMap(p=>(p.hasVariants?(p.variants||[]):[null]).map(v=>[p.name,v?.name||p.packSize||"",p.sku||"",v?.sku||"",p.id,v?.id||"",p.category||"","","","","","",""]));
-  downloadCsv("biserry-"+section.value+"-catalogue-template.csv",[template,...rows]);
+  const referenceRows=refs.map(m=>[m.n,"",m.k||"","","","",m.c,"","","","","",""]);
+  downloadCsv("biserry-"+section.value+"-catalogue-template.csv",[template,...rows,...referenceRows]);
  }catch(e){setStatus(e.message)}
 });
 preview.addEventListener("click",async()=>{
@@ -53,7 +55,7 @@ preview.addEventListener("click",async()=>{
  try{
   const content=file.files[0]?await file.files[0].text():pasted.value;
   sourceRows=parseSupplierList(content);
-  options={section:section.value,markupPct:markup.value,roundingStep:Number(rounding.value),supplier:supplier.value.trim()};
+  options={section:section.value,markupPct:markup.value,roundingStep:Number(rounding.value),supplier:supplier.value.trim(),masterIndex:await loadMasterIndex()};
   plan=planCatalogueRefresh(await readCatalogue(),sourceRows,options);
   render(plan);
  }catch(e){setStatus(e.message);plan=null;}

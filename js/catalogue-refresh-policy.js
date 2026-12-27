@@ -71,8 +71,8 @@ function matchRow(row,products,section){
  const inside=products.filter(p=>productSection(p)===section);
  let candidates=inside;
  if(row.productId)candidates=inside.filter(p=>String(p.id)===row.productId);
- else if(row.sku)candidates=inside.filter(p=>bySku(p,row.sku));
- else if(row.variantSku)candidates=inside.filter(p=>(p.variants||[]).some(v=>bySku(v,row.variantSku)));
+ else if(row.sku){const exact=inside.filter(p=>bySku(p,row.sku));candidates=exact.length?exact:inside.filter(p=>norm(p.name)===norm(row.name));}
+ else if(row.variantSku){const exact=inside.filter(p=>(p.variants||[]).some(v=>bySku(v,row.variantSku)));candidates=exact.length?exact:inside.filter(p=>norm(p.name)===norm(row.name));}
  else candidates=inside.filter(p=>norm(p.name)===norm(row.name));
  // Exact name is a second verification signal whenever a stable identifier is provided.
  if(candidates.length&&row.name)candidates=candidates.filter(p=>norm(p.name)===norm(row.name));
@@ -80,7 +80,7 @@ function matchRow(row,products,section){
  const p=candidates[0];let variant=null;
  if(p.hasVariants){
    if(row.variantId)variant=(p.variants||[]).find(v=>String(v.id)===row.variantId);
-   else if(row.variantSku){const matches=(p.variants||[]).filter(v=>bySku(v,row.variantSku));if(matches.length===1)variant=matches[0];}
+   else if(row.variantSku){const matches=(p.variants||[]).filter(v=>bySku(v,row.variantSku));if(matches.length===1)variant=matches[0];else if(!matches.length&&row.option){const byName=(p.variants||[]).filter(v=>norm(v.name)===norm(row.option));if(byName.length===1)variant=byName[0];}}
    else if(row.option){const matches=(p.variants||[]).filter(v=>norm(v.name)===norm(row.option));if(matches.length===1)variant=matches[0];}
    if(!variant||row.option&&norm(variant.name)!==norm(row.option))return {error:"No exact size or variant match"};
  }else{
@@ -96,13 +96,18 @@ function availability(row){
   if(state&&!["yes","true","available","in stock","1"].includes(state))throw new Error("Unrecognized availability state.");
   return true;
 }
-export function planCatalogueRefresh(products,rows,{section,markupPct,roundingStep=1,supplier=""}){
+export function masterCandidates(masterIndex,section,products=[]){
+ const names=new Set(products.map(p=>norm(p.name))),codes=new Set(products.map(p=>publicSku(p.sku).toLowerCase()).filter(Boolean));
+ return (Array.isArray(masterIndex)?masterIndex:[]).filter(m=>m?.n&&categories.includes(norm(m.c))&&productSection({name:m.n,category:m.c})===section&&!names.has(norm(m.n))&&(!m.k||!codes.has(publicSku(m.k).toLowerCase())));
+}
+export function planCatalogueRefresh(products,rows,{section,markupPct,roundingStep=1,supplier="",masterIndex=[]}){
  if(!["groceries","fresh"].includes(section))throw new Error("Choose the collection to refresh.");
  if(clean(markupPct)==="")throw new Error("Enter your approved markup percentage (0 is allowed).");
  const baseMarkup=number(markupPct,"Markup",{max:300}),step=Number(roundingStep);
  if(![1,5,10,50,100].includes(step))throw new Error("Choose a valid rounding increment.");
  if(!rows.length)throw new Error("A complete list must contain at least one product.");
  const errors=[],matched=[],groups=new Map(),newItems=[],seen=new Set();
+ const referenceCandidates=masterCandidates(masterIndex,section,products);
  for(const row of rows){
   try{
     if(!row.name)throw new Error("Missing name.");
@@ -115,24 +120,29 @@ export function planCatalogueRefresh(products,rows,{section,markupPct,roundingSt
     const available=availability(row)&&quantity!==0;
     const matchedRow=matchRow(row,products,section);
     if(matchedRow.error){
-      // Deliberately adding a new product is allowed only for a genuinely unmatched, single-pack row.
-      if(norm(row.createNew)!=="yes"||matchedRow.error!=="No exact product match"||row.productId||row.variantId||row.variantSku)throw new Error(matchedRow.error+"; use the exact catalogue ID/name or mark a genuinely new item.");
+      // A unique existing reference-catalogue match can be created without guessing.
+      const exactRefs=referenceCandidates.filter(m=>norm(m.n)===norm(row.name)&&(!row.option||norm(m.n).replaceAll(" ","").includes(norm(row.option).replaceAll(" ",""))));
+      const skuRefs=row.sku?exactRefs.filter(m=>publicSku(m.k).toLowerCase()===publicSku(row.sku).toLowerCase()):[];
+      const chosen=skuRefs.length===1?skuRefs[0]:exactRefs.length===1?exactRefs[0]:null;
+      const reference=matchedRow.error==="No exact product match"&&!row.productId&&!row.variantId&&!row.variantSku?chosen:null;
+      if(!reference&&(norm(row.createNew)!=="yes"||matchedRow.error!=="No exact product match"||row.productId||row.variantId||row.variantSku))throw new Error(matchedRow.error+"; use the exact catalogue ID/name or mark a genuinely new item.");
       if(products.some(p=>norm(p.name)===norm(row.name)||row.sku&&bySku(p,row.sku)))throw new Error("A similar named/SKU product already exists; review its collection.");
-      const cat=norm(row.category);
+      const cat=reference?norm(reference.c):norm(row.category);
       if(!categories.includes(cat))throw new Error("Choose an approved category for the new product.");
       const key="new:"+norm(row.name)+":"+norm(row.option);
       if(seen.has(key))throw new Error("Duplicate new item.");
       seen.add(key);
-      const data={name:row.name,category:cat,brand:row.brand||"",packSize:row.option||"",sku:publicSku(row.sku),storefrontSection:section,hasVariants:false,productType:"single",optionType:"",variantLabel:"",variants:[],price:retail,stock:quantity??0,isActive:available,availabilityMode:available?(quantity===null?"enquiry":"confirmed"):"unavailable",imageUrl:"assets/logo.png",isFeatured:false,lowStockThreshold:5};
-      newItems.push({publicData:data,privateData:{supplier,costPrice:cost,markupPct:markup,...(row.sku?{legacySku:row.sku}:{})},description:row.name,cost,retail,quantity,available});
-      matched.push({name:row.name,option:row.option,priorPrice:null,retail,cost,quantity,available,kind:"New product"});
+      const generatedSku="BIS-"+(section==="fresh"?"FR":"GR")+"-"+norm(row.name+" "+row.option).replaceAll(" ","-").toUpperCase().slice(0,80);
+      const data={name:reference?.n||row.name,category:cat,brand:row.brand||"",packSize:row.option||"",sku:reference?.k?publicSku(reference.k):generatedSku,storefrontSection:section,hasVariants:false,productType:"single",optionType:"",variantLabel:"",variants:[],price:retail,stock:quantity??0,isActive:available,availabilityMode:available?(quantity===null?"enquiry":"confirmed"):"unavailable",imageUrl:"assets/logo.png",isFeatured:false,lowStockThreshold:5};
+      newItems.push({publicData:data,privateData:{supplier,costPrice:cost,markupPct:markup,...(row.sku?{supplierItemCode:row.sku}:{})},description:data.name,cost,retail,quantity,available});
+      matched.push({name:data.name,option:row.option,priorPrice:null,retail,cost,quantity,available,kind:reference?"Master catalogue match":"New product"});
       continue;
     }
     const {product:p,variant:v}=matchedRow,key=p.id+"\0"+(v?.id||"");
     if(seen.has(key))throw new Error("Duplicate product or variant row.");
     seen.add(key);
     if(!groups.has(p.id))groups.set(p.id,{product:p,rows:[]});
-    groups.get(p.id).rows.push({variantId:v?String(v.id):null,cost,markup,retail,quantity,available});
+    groups.get(p.id).rows.push({variantId:v?String(v.id):null,cost,markup,retail,quantity,available,supplierItemCode:row.variantSku||row.sku||""});
     matched.push({name:p.name,option:v?.name||p.packSize||"",priorPrice:Number((v||p).price||0),retail,cost,quantity,available,kind:"Matched"});
   }catch(error){errors.push("Row "+row.rowNumber+" ("+row.name+"): "+error.message);}
  }
@@ -148,7 +158,7 @@ export function planCatalogueRefresh(products,rows,{section,markupPct,roundingSt
     const variants=(p.variants||[]).map(v=>{
       const row=rowsByVariant.get(String(v.id));
       if(!row)return {...v,isActive:false};
-      variantMetadata[String(v.id)]={costPrice:row.cost,markupPct:row.markup};
+      variantMetadata[String(v.id)]={costPrice:row.cost,markupPct:row.markup,...(row.supplierItemCode?{supplierItemCode:row.supplierItemCode}:{})};
       return {...v,price:row.retail,stock:row.quantity??0,isActive:row.available,availabilityMode:row.available?(row.quantity===null?"enquiry":"confirmed"):"unavailable"};
     });
     const active=variants.filter(activeVariant);
@@ -157,7 +167,7 @@ export function planCatalogueRefresh(products,rows,{section,markupPct,roundingSt
   }else{
     const row=group.rows[0];
     patch={price:row.retail,stock:row.quantity??0,isActive:row.available,availabilityMode:row.available?(row.quantity===null?"enquiry":"confirmed"):"unavailable"};
-    privateData={...privateData,costPrice:row.cost,markupPct:row.markup};
+    privateData={...privateData,costPrice:row.cost,markupPct:row.markup,...(row.supplierItemCode?{supplierItemCode:row.supplierItemCode}:{})};
   }
   updates.push({id:p.id,fingerprint:catalogueFingerprint(p),patch:{...patch,storefrontSection:section},privateData});
  }
