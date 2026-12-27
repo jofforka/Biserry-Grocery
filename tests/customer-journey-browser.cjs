@@ -24,16 +24,27 @@ try{
 const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:"block"});
 const base="http://127.0.0.1:"+server.address().port;
 await page.route("**/js/firebase-service.js",r=>r.fulfill({contentType:"application/javascript",body:stub}));
+let plansUnavailable=false;
 await page.route("https://ajoos-production.jayofforka.workers.dev/api/biserry/product-plan/*",r=>{
+ if(plansUnavailable)return r.fulfill({status:503,headers:{"access-control-allow-origin":"*"},body:"unavailable"});
  const planId=r.request().url().split("/").pop(),open=planId.startsWith("aaaa");
- return r.fulfill({contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify({version:1,planId,commercialReady:true,category:"food",name:open?"Synthetic December basket":"Synthetic full basket",businessName:"Biserry",state:open?"open":"full",capacity:10,remaining:open?3:0,frequency:"monthly",targetKobo:10000000,regularTotalKobo:1010000,finalTotalKobo:1010000,installmentCount:10,firstDate:"2027-02-01",maturityDate:"2027-12-01",items:[{name:"Rice",quantity:"10 kg"}]})});
+ return r.fulfill({contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify({version:1,planId,commercialReady:true,category:"food",name:open?"Synthetic December basket":"Synthetic full basket",businessName:"Biserry",state:open?"open":"full",capacity:10,remaining:open?3:0,frequency:"monthly",targetKobo:10000000,regularTotalKobo:1010000,finalTotalKobo:1050000,installmentCount:10,firstDate:"2027-02-01",maturityDate:"2027-12-01",items:[{name:"Rice",quantity:"10 kg"}]})});
 });
 await page.goto(base+"/food-savings.html");await page.getByRole("heading",{name:"Synthetic December basket"}).waitFor();
 assert.equal(await page.getByRole("link",{name:"Join this plan on AjoOS →"}).count(),1);
 assert.equal(await page.getByRole("link",{name:"Join this plan on AjoOS →"}).getAttribute("href"),"https://ajoos-production.jayofforka.workers.dev/p/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
 assert.ok(await page.getByText("Full · awaiting approvals").isVisible());
+assert.equal(await page.locator(".foodAjoTotal").first().innerText(),"Total contributions including fees: ₦101,400");
+assert.ok(await page.getByText("Joining is closed",{exact:true}).isVisible());
+assert.equal(await page.locator(".foodAjoHandover").count(),2);
 assert.equal(await page.getByRole("link",{name:"Manage my Ajo →"}).getAttribute("href"),"https://ajoos-production.jayofforka.workers.dev/pilot/member");
 assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("biserryCart")||"[]").length),0);
+plansUnavailable=true;await page.reload();await page.getByRole("button",{name:"Check again"}).waitFor();
+assert.equal(await page.locator(".foodAjoCard").count(),0);
+assert.ok(await page.getByText("We could not check the current packages. Please try again.").isVisible());
+plansUnavailable=false;await page.getByRole("button",{name:"Check again"}).click();
+await page.getByRole("heading",{name:"Synthetic December basket"}).waitFor();
+assert.equal(await page.getByRole("link",{name:"Join this plan on AjoOS →"}).count(),1);
 
 await page.goto(base+"/index.html");
 await page.locator("[data-service=ajo]").click();await page.waitForURL(/food-savings\.html/);assert.ok(await page.locator("#customerBack").isVisible());await page.locator("#customerBack").click();await page.waitForURL(/index\.html/);

@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,"..");
 const publicPages=[
   "index.html","shop.html","farmers-market.html","dispatch.html",
   "cart.html","checkout.html","payment.html","order-success.html",
-  "track-order.html","dispatch-track.html","account.html","offline.html"
+  "track-order.html","dispatch-track.html","account.html","offline.html","food-savings.html","partners.html","shopping-help.html","shopping-planner.html"
 ];
 const transactional=["cart.html","checkout.html","payment.html","order-success.html","track-order.html","dispatch-track.html","account.html","offline.html"];
 const mobileNavPages=["index.html","shop.html","cart.html","checkout.html","farmers-market.html","payment.html","track-order.html","dispatch.html","dispatch-track.html","account.html"];
@@ -76,7 +76,7 @@ test("support and order WhatsApp routes stay separated",()=>{
 });
 
 test("public SEO pages have canonical URLs and private pages stay out of sitemap",()=>{
-  const seoPages=["index.html","shop.html","farmers-market.html","dispatch.html"];
+  const seoPages=["index.html","shop.html","farmers-market.html","dispatch.html","food-savings.html","partners.html","shopping-help.html","shopping-planner.html"];
   for(const page of seoPages)assert.match(read(page),/<link\s+rel=["']canonical["']/i,page);
   const sitemap=read("sitemap.xml");
   for(const page of ["cart.html","checkout.html","payment.html","order-success.html","track-order.html","dispatch-track.html","account.html"]){
@@ -86,7 +86,7 @@ test("public SEO pages have canonical URLs and private pages stay out of sitemap
 
 test("final service worker rotates cache and includes shared mobile/account assets",()=>{
   const sw=read("service-worker.js");
-  assert.match(sw,/biserry-groceries-v16-service-home/);
+  assert.match(sw,/biserry-groceries-v17-launch-polish/);
   assert.match(sw,/\.\/js\/mobile-nav\.js/);
   assert.match(sw,/\.\/js\/customer-account\.js/);
   assert.match(sw,/\.\/js\/order-success\.js/);
@@ -112,3 +112,5 @@ test("legacy admin and dispatcher entry points are private",()=>{
   assert.match(dispatcher,/noindex,nofollow/i);
   assert.match(read("robots.txt"),/Disallow:\s*\/admin\.html/);
 });
+
+ test("manifest app icons and shortcuts use real declared PNG dimensions and existing destinations",()=>{const m=JSON.parse(read("manifest.json"));for(const icon of [...m.icons,...m.shortcuts.flatMap(s=>s.icons)]){const [w,h]=icon.sizes.split("x").map(Number),b=fs.readFileSync(path.join(root,icon.src));assert.equal(b.readUInt32BE(16),w);assert.equal(b.readUInt32BE(20),h);}for(const shortcut of m.shortcuts)assert.ok(fs.existsSync(path.join(root,shortcut.url)));});
