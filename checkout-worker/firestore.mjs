@@ -37,14 +37,16 @@ export function decode(v){
  throw Error("Unsupported database value");
 }
 const unpack=v=>Object.fromEntries(Object.entries(v).map(([k,x])=>[k,decode(x)]));
-export function createFirestore(env){
+export function createFirestore(env,emulator){
  const project=env.FIREBASE_PROJECT_ID;
  if(!project||!/^[-a-z0-9]+$/.test(project))throw Error("Invalid checkout project.");
  const db="projects/"+project+"/databases/(default)";
- const origin="https://firestore.googleapis.com/v1/"+db+"/documents";
+ // Dependency injection is accepted only for a loopback demo emulator, never from a Worker request.
+ if(emulator&&(!/^demo-/.test(project)||!/^http:\/\/(?:127\.0\.0\.1|localhost):[0-9]+$/.test(emulator)))throw Error("Tests must target a loopback demo project.");
+ const origin=(emulator||"https://firestore.googleapis.com")+"/v1/"+db+"/documents";
  const name=path=>db+"/documents/"+path;
  async function rpc(method,data){
-  const r=await fetch(origin+":"+method,{method:"POST",headers:{Authorization:"Bearer "+await accessToken(env),"Content-Type":"application/json"},body:JSON.stringify(data)});
+  const r=await fetch(origin+":"+method,{method:"POST",headers:{Authorization:"Bearer "+(emulator?"owner":await accessToken(env)),"Content-Type":"application/json"},body:JSON.stringify(data)});
   const raw=await r.text();
   if(!r.ok){let code="";try{code=JSON.parse(raw).error?.status}catch{};const err=new Error("Checkout database operation failed.");err.code=code;err.status=r.status;throw err}
   if(!raw)return {};

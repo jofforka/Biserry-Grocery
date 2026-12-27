@@ -36,7 +36,7 @@ test("expiry is barred when proof is awaiting or approved; cancellation restores
  assert.equal(canExpire(o,null,now),true);assert.equal(canExpire(o,{status:"Awaiting Verification"},now),false);assert.equal(canExpire(o,{status:"Approved"},now),false);assert.equal(canExpire({...o,paymentStatus:"Paid"},null,now),false);assert.equal(canExpire({...o,reservationState:"Expired"},null,now),false);
 });
 test("trusted server is only creator of reservations; guest order proof expiry and admin receipt uniqueness gated",()=>{
- const rules=read("firestore.rules.v11.1-stability"),api=read("checkout-worker/index.mjs"),admin=read("js/admin-payments.js");
+ const rules=read("firestore.rules.v11.1-stability"),api=read("checkout-worker/index.mjs")+read("checkout-worker/reservation-service.mjs"),admin=read("js/admin-payments.js");
  assert.match(rules,/!request\.resource\.data\.keys\(\)\.hasAny\(\['reservationState'/);
  assert.match(rules,/request\.time <= .*reservationExpiresAt/);
  assert.match(api,/db\.transaction\(async tx/);
@@ -44,4 +44,14 @@ test("trusted server is only creator of reservations; guest order proof expiry a
  assert.match(api,/await turnstile\(body\.turnstileToken/);
  assert.match(admin,/This verified bank reference was already used/);
  assert.match(admin,/settleReservedStock\(order/);
+});
+
+test("a 50-pack restock snapshot preserves one held pack; price can change without revoking locked order",async()=>{
+ const {applyCountSnapshot}=await mod;
+ assert.deepEqual(applyCountSnapshot({...rice,stock:49,reservedStock:1},{stock:50,price:600}),{stock:49,price:600,reservedStock:1});
+ assert.throws(()=>applyCountSnapshot({...rice,reservedStock:2},{stock:1,price:600}),/below existing reservations/);
+ const p={...rice,hasVariants:true,reservedStock:1,variants:[{id:"small",reservedStock:1,stock:1},{id:"large",stock:5}]};
+ const updated=applyCountSnapshot(p,{variants:[{id:"small",stock:3,price:750},{id:"large",stock:5,price:1200}],stock:8});
+ assert.equal(updated.stock,7);assert.equal(updated.variants[0].reservedStock,1);
+ assert.throws(()=>applyCountSnapshot(p,{variants:[{id:"large",stock:5}]}),/omitted a reserved option/);
 });

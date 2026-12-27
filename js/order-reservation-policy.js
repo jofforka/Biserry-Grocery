@@ -56,7 +56,7 @@ export function makeReservation({input,products,zone,bank,identity={},now=new Da
     const i=updated.variants.findIndex(x=>String(x.id)===line.variantId),u=updated.variants[i];lineReservation(original,v);
     if(u.stock<line.quantity)fail("Not enough stock.");
     updated.variants[i]={...u,stock:u.stock-line.quantity,reservedStock:(u.reservedStock??0)+line.quantity};
-    updated.stock=updated.variants.reduce((sum,x)=>sum+Number(x.stock||0),0);
+    updated.stock=updated.variants.filter(x=>x.isActive!==false).reduce((sum,x)=>sum+Number(x.stock||0),0);
   }else{
     lineReservation(original,null);
     if(updated.stock<line.quantity)fail("Not enough stock.");
@@ -95,11 +95,36 @@ export function settleReservedStock(order,products,{restore}){
     if(idx<0)fail("Reserved option is missing.");
     const v=u.variants[idx];if(!count(v.reservedStock)||v.reservedStock<line.quantity||!count(v.stock))fail("Reserved option is inconsistent.");
     v.reservedStock-=line.quantity;if(restore)v.stock+=line.quantity;
-    u.stock=u.variants.reduce((sum,x)=>sum+Number(x.stock||0),0);
+    u.stock=u.variants.filter(x=>x.isActive!==false).reduce((sum,x)=>sum+Number(x.stock||0),0);
   }else if(restore){if(!count(u.stock))fail("Stock is inconsistent.");u.stock+=line.quantity;}
  }
  return writes;
 }
 export function canExpire(order,proof,now){
  return order.reservationState==="Held"&&order.orderStatus==="Pending"&&order.paymentStatus!=="Paid"&&order.paymentStatus!=="Awaiting Verification"&&proof?.status!=="Awaiting Verification"&&proof?.status!=="Approved"&&order.reservationExpiresAt instanceof Date&&order.reservationExpiresAt<=now;
+}
+
+/** Complete supplier/physical stock snapshot includes units already held.
+ * Sellable stock is the count minus existing reservations, not an accidental refill.
+ * A discrepancy must be reconciled rather than silently revoking a paid/held order.
+ */
+export function applyCountSnapshot(current,patch){
+ const held=current.reservedStock??0;
+ if(!count(held))fail("Reserved stock needs reconciliation.");
+ if(!held)return patch;
+ if(current.hasVariants){
+   if(!Array.isArray(patch.variants))fail("The stock snapshot must retain reserved options.");
+   const old=new Map((current.variants||[]).map(v=>[String(v.id),v]));
+   let preserved=0;
+   const variants=patch.variants.map(v=>{
+     const reserved=old.get(String(v.id))?.reservedStock??0;
+     if(!count(reserved)||!count(v.stock)||v.stock<reserved)fail("Physical option count is below existing reservations; reconcile the stock list.");
+     preserved+=reserved;
+     return {...v,stock:v.stock-reserved,reservedStock:reserved};
+   });
+   if(preserved!==held)fail("The snapshot omitted a reserved option.");
+   return {...patch,variants,stock:variants.filter(v=>v.isActive!==false).reduce((sum,v)=>sum+v.stock,0),reservedStock:held};
+ }
+ if(!count(patch.stock)||patch.stock<held)fail("Physical stock count is below existing reservations; reconcile the stock list.");
+ return {...patch,stock:patch.stock-held,reservedStock:held};
 }

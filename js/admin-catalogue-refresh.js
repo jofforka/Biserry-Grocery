@@ -1,3 +1,4 @@
+import {applyCountSnapshot} from "./order-reservation-policy.js";
 import {protectAdminPage} from "./admin-auth.js";
 import {db,collection,getDocs,doc,runTransaction,serverTimestamp} from "./firebase-service.js";
 import {productSection} from "./catalogue-sections.js";
@@ -79,11 +80,13 @@ publish.addEventListener("click",async()=>{
      for(let i=0;i<all.length;i++){
        const r=all[i],snap=snaps[i];
        if(!snap.exists()||catalogueFingerprint(snap.data())!==r.fingerprint)throw new Error("A product changed while publishing. Nothing was committed; review again.");
-       if(Number(snap.data().reservedStock||0)>0)throw new Error("A product has active customer reservations. Complete or expire those reservations before replacing the stock count.");
+
      }
      const time=serverTimestamp();
+     const currentById=new Map(all.map((r,i)=>[r.id,snaps[i].data()]));
      for(const u of plan.updates){
-       tx.update(doc(db,"products",u.id),{...u.patch,catalogueRevision:refreshRef.id,updatedAt:time});
+       const stockPatch=applyCountSnapshot(currentById.get(u.id),u.patch);
+       tx.update(doc(db,"products",u.id),{...stockPatch,catalogueRevision:refreshRef.id,updatedAt:time});
        tx.set(doc(db,"productOperations",u.id),{...u.privateData,lastRefreshId:refreshRef.id,updatedAt:time},{merge:true});
      }
      for(const d of plan.retire)tx.update(doc(db,"products",d.id),{isActive:false,updatedAt:time});

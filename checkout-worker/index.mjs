@@ -1,5 +1,6 @@
 import {createFirestore} from "./firestore.mjs";
-import {normalizeRequest,makeReservation,settleReservedStock,canExpire,CheckoutError} from "../js/order-reservation-policy.js";
+import {normalizeRequest,CheckoutError} from "../js/order-reservation-policy.js";
+import {commitReservation,expireOne,present} from "./reservation-service.mjs";
 const te=new TextEncoder();
 const origins=new Set(["https://biserrygrocery.com","https://www.biserrygrocery.com"]);
 const hash=async v=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",te.encode(v)))).map(n=>n.toString(16).padStart(2,"0")).join("");
@@ -21,9 +22,6 @@ async function turnstile(token,ip,env){
  const v=await r.json();
  if(!v.success||!["biserrygrocery.com","www.biserrygrocery.com"].includes(v.hostname)||v.action!=="checkout")bad("Checkout verification expired. Try again.",400);
 }
-const productPaths=input=>[...new Set(input.items.map(x=>"products/"+x.productId))];
-const mapProducts=(data,paths)=>new Map(paths.map(p=>[p.split("/").at(-1),data.get(p)]));
-const present=(orderId,order)=>({orderId,items:order.items,total:order.total,productTotal:order.productTotal,deliveryFee:order.deliveryFee,paymentReady:order.paymentReady===true&&order.reservationState==="Held"&&["Unpaid","Rejected"].includes(order.paymentStatus)&&order.reservationExpiresAt instanceof Date&&order.reservationExpiresAt.getTime()>Date.now(),orderStatus:order.orderStatus,reservationExpiresAt:order.reservationExpiresAt instanceof Date?order.reservationExpiresAt.toISOString():null});
 async function reserve(request,env){
  if(!configured(env))bad("Immediate checkout is not configured.",503);
  const raw=await request.text();if(raw.length>40000)bad("Basket request is too large.",413);
@@ -37,38 +35,9 @@ async function reserve(request,env){
  if(already.get(receiptPath)){const rr=already.get(receiptPath),order=already.get(orderPath);if(rr.tokenHash!==tokenHash||rr.digest!==digest||!order)bad("Order reference cannot be reused.",409);return present(input.orderId,order)}
  // The anti-abuse proof is consumed only for a new reservation, not retry of an existing order.
  await turnstile(body.turnstileToken,ip,env);
- const pp=productPaths(input),zonePath=input.deliveryZoneId?"delivery_zones/"+input.deliveryZoneId:null,bankPath="app_config/payment",modePath="app_config/checkout";
- return db.transaction(async tx=>{
-  const data=await db.get([orderPath,receiptPath,reservationPath,bankPath,modePath,ratePath,...pp,...(zonePath?[zonePath]:[])],tx);
-  const prev=data.get(receiptPath),order=data.get(orderPath);
-  if(prev){if(prev.tokenHash!==tokenHash||prev.digest!==digest||!order)bad("Order reference cannot be reused.",409);return{writes:[],value:present(input.orderId,order)}}
-  if(order||data.get(reservationPath))bad("Order reference cannot be reused.",409);
-  if(data.get(modePath)?.mode!=="immediate-v1")bad("Immediate checkout is not open.",503);
-  const rate=data.get(ratePath),count=rate?.count||0;if(count>=3)bad("Too many recent orders. Check your existing orders or contact Biserry.",429);
-  const result=makeReservation({input,products:mapProducts(data,pp),zone:zonePath?data.get(zonePath):null,bank:data.get(bankPath),identity:buyer,now});
-  const writes=[...result.writes].map(([id,patch])=>db.patch("products/"+id,{...patch,updatedAt:now}));
-  writes.push(db.create(orderPath,result.order),db.create("orderTracking/"+input.orderId,result.tracking),
-    db.create(reservationPath,{orderId:input.orderId,nextCheckAt:result.order.reservationExpiresAt,createdAt:now}),
-    db.create(receiptPath,{tokenHash,digest,createdAt:now}),
-    rate?db.patch(ratePath,{count:count+1}):db.create(ratePath,{count:1,expiresAt:new Date(now.getTime()+3600000)}));
-  return {writes,value:present(input.orderId,result.order)};
- });
+ return commitReservation({db,input,buyer,tokenHash,digest,bucket,now});
 }
-async function expireOne(id,db,now){
- const reservation="checkoutReservations/"+id,orderPath="orders/"+id,proofPath="paymentProofs/"+id;
- return db.transaction(async tx=>{
-  const first=await db.get([reservation,orderPath,proofPath],tx);
-  const queue=first.get(reservation),order=first.get(orderPath),proof=first.get(proofPath);
-  if(!queue||!order)return{writes:[],value:"missing"};
-  if(order.reservationState!=="Held")return{writes:[db.remove(reservation)],value:"resolved"};
-  if(!canExpire(order,proof,now))return{writes:[db.patch(reservation,{nextCheckAt:new Date(now.getTime()+3600000)})],value:"held"};
-  const pp=productPaths(order),data=await db.get(pp,tx);const changes=settleReservedStock(order,mapProducts(data,pp),{restore:true});
-  const updates=[...changes].map(([key,patch])=>db.patch("products/"+key,{...patch,updatedAt:now}));
-  const patch={reservationState:"Expired",stockRestored:true,paymentReady:false,orderStatus:"Cancelled",updatedAt:now};
-  updates.push(db.patch(orderPath,patch),db.patch("orderTracking/"+id,{reservationState:"Expired",paymentReady:false,orderStatus:"Cancelled",updatedAt:now}),db.remove(reservation));
-  return{writes:updates,value:"expired"};
- });
-}
+
 export default {
  async fetch(request,env){
   const origin=request.headers.get("Origin")||"",url=new URL(request.url);
