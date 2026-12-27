@@ -13,7 +13,7 @@ const stub=`export const db={};export const collection=()=>({});export const que
  await page.route('**/js/firebase-service.js',route=>route.fulfill({contentType:'application/javascript',body:stub}));
  const rows=[];
  try{
- for(const file of ['shop.html','index.html']) for(const [width,expected] of [[390,2],[1024,4],[1366,5],[1600,6]]){
+ for(const file of ['shop.html']) for(const [width,expected] of [[390,2],[1024,4],[1366,5],[1600,6]]){
   await page.setViewportSize({width,height:1000});await page.goto(`http://127.0.0.1:${server.address().port}/${file}`,{waitUntil:'domcontentloaded'});await page.waitForSelector('.productGrid .card');
   const result=await page.locator('.productGrid').evaluate(grid=>{const card=grid.querySelector('.card'),img=card.querySelector('.productImageButton');return {columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,cardHeight:card.getBoundingClientRect().height,imageHeight:img.getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth};});
   assert.equal(result.columns,expected);assert.equal(result.imageHeight,width>760?170:104);assert.equal(result.overflow,false);assert.ok(await page.locator(file==="shop.html"?"#searchInput":"#homeSearchInput").isVisible());if(width>760)assert.ok(result.cardHeight<500,JSON.stringify(result));rows.push({file,width,...result});
@@ -21,8 +21,26 @@ const stub=`export const db={};export const collection=()=>({});export const que
   if(file==='shop.html'&&width===1366){await page.locator('#shop').screenshot({path:path.join(os.tmpdir(),'biserry-desktop.png')});await page.locator('.variantBox select').first().selectOption('600g');await page.locator('.addBtn').first().click();const cart=await page.evaluate(()=>JSON.parse(localStorage.getItem('biserryCart')));assert.equal(cart[0].variantId,'600g');assert.equal(cart[0].price,6000);}
  }
  await page.setViewportSize({width:390,height:844});
- await page.goto(`http://127.0.0.1:${server.address().port}/index.html?source=fresh`);
- await page.waitForSelector(".productGrid .card");
+
+const base=`http://127.0.0.1:${server.address().port}`;
+ const serviceTargets={groceries:"shop.html?source=groceries",fresh:"shop.html?source=fresh",frozen:"shop.html?source=fresh&category=frozen",ajo:"food-savings.html",basket:"shopping-planner.html#basket",meals:"shopping-planner.html#meals",market:"farmers-market.html#request",bulk:"shopping-planner.html#bulk",business:"shopping-planner.html#business",saved:"shopping-planner.html#saved",partners:"partners.html",delivery:"dispatch.html",track:"track-order.html","track-delivery":"dispatch-track.html",quotes:"farmers-market.html#my-quotes",cart:"cart.html",account:"account.html",help:"shopping-help.html"};
+ for(const width of [320,390,768,1024,1366,1600]){
+  await page.setViewportSize({width,height:844});await page.goto(base+"/index.html",{waitUntil:"domcontentloaded"});
+  assert.equal(await page.locator(".productGrid").count(),0,"Home must not duplicate Shop");
+  assert.equal(await page.locator("main [data-service]").count(),Object.keys(serviceTargets).length);
+  for(const [key,target] of Object.entries(serviceTargets)){const link=page.locator('[data-service="'+key+'"]');assert.ok(await link.isVisible(),key);assert.equal(await link.getAttribute("href"),target);assert.ok(await link.evaluate(el=>el.getBoundingClientRect().height>=44),key);}
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,"Home overflow "+width);
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.goto(base+"/index.html");
+ await page.locator("[data-service=fresh]").click();await page.waitForURL(/shop\.html\?source=fresh/);
+ await page.waitForSelector(".productGrid .card");assert.match(await page.locator(".productGrid").innerText(),/Fresh Chicken/);
+ await page.locator("#customerBack").click();await page.waitForURL(/index\.html/);
+ await page.locator("[data-service=frozen]").click();await page.waitForURL(/category=frozen/);
+ assert.ok(await page.locator("[data-category=frozen]").isVisible());
+ await page.locator("#customerBack").click();await page.waitForURL(/index\.html/);
+ await page.goto(base+"/index.html?source=fresh");await page.locator(".homeQuickSearch summary").click();
+ assert.equal(await page.locator("#homeSearchSource").inputValue(),"fresh");
  await page.locator("#homeSearchInput").fill("chicken");
  await Promise.all([page.waitForURL(/shop\.html.*source=fresh.*q=chicken/),page.locator(".marketSearchSubmit").click()]);
  await page.waitForSelector(".productGrid .card");

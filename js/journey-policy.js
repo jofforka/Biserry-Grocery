@@ -35,15 +35,15 @@ export function backRoute({url,origin,referrer="",lastShop="",lastBrowse=""}){
   let href="index.html";
   switch(page){
    case "shop.html": href="index.html";break;
-   case "shopping-planner.html": href=routeFile(previous)==="shop.html"?previous:routeFile(browse)==="shop.html"?browse:routeFile(last)==="shop.html"?last:"shop.html";break;
+   case "shopping-planner.html": href=routeFile(previous)==="index.html"?previous:routeFile(previous)==="shop.html"?previous:routeFile(browse)==="shop.html"?browse:routeFile(last)==="shop.html"?last:"shop.html";break;
    case "cart.html": href=returnShop;break;
    case "checkout.html": href="cart.html";break;
    case "payment.html":case "order-success.html":href="track-order.html"+(order?"?order="+encodeURIComponent(order):"");break;
-   case "farmers-market.html":href=routeFile(last)==="shopping-planner.html"?last:routeFile(previous)==="shopping-planner.html"&&previous.includes("#")?previous:"shopping-planner.html#requests";if(!href.includes("#"))href+="#requests";break;
+   case "farmers-market.html":if(routeFile(previous)==="index.html"){href=previous;break;}href=routeFile(last)==="shopping-planner.html"?last:routeFile(previous)==="shopping-planner.html"&&previous.includes("#")?previous:"shopping-planner.html#requests";if(!href.includes("#"))href+="#requests";break;
    case "partners.html":case "food-savings.html":href=returnShop;break;
    case "track-order.html":href=routeFile(previous)==="account.html"?"account.html":"index.html";break;
    case "dispatch.html":href=order?"track-order.html?order="+encodeURIComponent(order):"index.html";break;
-   case "dispatch-track.html":href="dispatch.html";break;
+   case "dispatch-track.html":href=routeFile(previous)==="index.html"?"index.html":"dispatch.html";break;
    case "shopping-help.html":href=previous&&routeFile(previous)!==page&&!["checkout.html","payment.html","order-success.html","farmers-market.html"].includes(routeFile(previous))?previous:"index.html";break;
   }
   if(!href||routeFile(href)===page)href="index.html";
