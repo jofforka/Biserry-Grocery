@@ -1,0 +1,62 @@
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||"playwright");
+const http=require("node:http"),fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
+const root=path.resolve(__dirname,"..");
+const firebase=`
+let store=JSON.parse(localStorage.getItem("partnerFixture")||"{}");const user={uid:"mFmTWqhWOxfxE9G0yHDuzZrmKy13"};
+export const auth={currentUser:user};export const authReady=Promise.resolve(user);export const onAuthStateChanged=(a,cb)=>{queueMicrotask(()=>cb(user));return()=>{}};export const signOut=async()=>{};export const signInWithEmailAndPassword=async()=>({user});
+export const db={};export const collection=(d,...parts)=>({key:parts.join("/")});export const doc=(d,...parts)=>({key:parts.join("/")});
+export const where=(field,op,value)=>({field,op,value});export const limit=()=>({});export const query=(c,...parts)=>({...c,parts});export const serverTimestamp=()=>Date.now();
+const snapshot=(key,value)=>({id:key.split("/").at(-1),exists:()=>value!==undefined,data:()=>value});const getDoc=async ref=>snapshot(ref.key,store[ref.key]);
+export const getDocs=async ref=>({docs:Object.entries(store).filter(([key,v])=>key.startsWith(ref.key+"/")&&!key.slice(ref.key.length+1).includes("/")&&(!ref.parts||ref.parts.every(p=>!p.field||v[p.field]===p.value))).map(([key,v])=>snapshot(key,v))});
+export async function runTransaction(db,fn){const writes=[];await fn({get:getDoc,set:(r,v)=>writes.push(()=>store[r.key]=v),update:(r,v)=>writes.push(()=>store[r.key]={...store[r.key],...v}),delete:r=>writes.push(()=>delete store[r.key])});writes.forEach(f=>f());localStorage.setItem("partnerFixture",JSON.stringify(store));}
+`;
+(async()=>{
+ const server=http.createServer((req,res)=>{const file=path.join(root,new URL(req.url,"http://localhost").pathname);try{res.setHeader("Content-Type",file.endsWith(".js")?"application/javascript":file.endsWith(".css")?"text/css":file.endsWith(".html")?"text/html":"application/octet-stream");res.end(fs.readFileSync(file));}catch{res.statusCode=404;res.end("not found")}});
+ await new Promise(r=>server.listen(0,"127.0.0.1",r));
+ const launch={headless:true};if(process.env.CHROMIUM_EXECUTABLE)launch.executablePath=process.env.CHROMIUM_EXECUTABLE;
+ const browser=await chromium.launch(launch);const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:"block"});
+ await page.route("**/js/firebase-service.js",route=>route.fulfill({contentType:"application/javascript",body:firebase}));
+ page.on("dialog",d=>d.type()==="prompt"?d.accept("fictional-receipt"):d.accept());
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ const base="http://127.0.0.1:"+server.address().port;
+ const status=async txt=>page.waitForFunction(t=>document.querySelector("#partnerStatus")?.textContent.includes(t),txt);
+ try{
+  await page.goto(base+"/partners.html");await page.waitForFunction(()=>document.querySelector("#marketplaceStatus").textContent.includes("No partner products"));
+  assert.match(await page.locator(".partner-note").innerText(),/Separate partner checkout/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.goto(base+"/admin/partners.html");await status("0 private partner");
+  await page.locator("#partnerId").fill("fictional-frozen");
+  await page.locator("#sellerName").fill("Fictional frozen seller");
+  await page.locator("#sellerDomain").fill("example.com");
+  await page.locator("#partnerForm button[type=submit]").click();await status("Private draft saved");
+  assert.equal(await page.locator("#approvePartner").isDisabled(),true);
+  await page.locator("#tracking").selectOption("query");await page.locator("#trackingParameter").fill("ref");await page.locator("#trackingCode").fill("BISERRY");
+  await page.locator("#commissionPercent").fill("12.5");await page.locator("#agreementRef").fill("fictional-agreement");
+  for(const id of ["agreementConfirmed","attributionConfirmed","termsConfirmed"])await page.locator("#"+id).check();
+  await page.locator("#partnerForm button[type=submit]").click();await status("Private draft saved");
+  assert.equal(await page.locator("#approvePartner").isDisabled(),false);
+  await page.locator("#approvePartner").click();await status("Referral partner enabled");
+  await page.locator("#offerId").fill("sample-one");await page.locator("#offerName").fill("Fictional frozen pack");await page.locator("#offerPath").fill("/products/sample-one");await page.locator("#offerDescription").fill("Partner-confirmed synthetic product listing");
+  await page.locator("#offerReviewed").check();await page.locator("#offerForm button[type=submit]").click();await status("Offer saved privately");
+  await page.getByRole("button",{name:"Publish",exact:true}).click();await status("Offer published");
+  await page.locator("#externalOrderRef").fill("ORDER_1");await page.locator("#completedOn").fill("2025-01-01");await page.locator("#gross").fill("20000");await page.locator("#eligible").fill("15000");await page.locator("#reportRef").fill("fictional-report");await page.locator("#saleVerified").check();
+  await page.locator("#saleForm button[type=submit]").click();await status("Verified commission recorded");
+  assert.match(await page.locator("#ledgerSummary").innerText(),/1,875.00/);
+  await page.getByRole("button",{name:"Settle",exact:true}).click();await status("Commission ledger updated");
+  assert.match(await page.locator("#saleRows").innerText(),/settled/);
+  await page.goto(base+"/partners.html");
+  await page.getByRole("heading",{name:"Fictional frozen pack"}).waitFor();
+  const link=page.getByRole("link",{name:"View on seller website"});
+  assert.equal(await link.getAttribute("href"),"https://example.com/products/sample-one?ref=BISERRY");
+  assert.match(await link.getAttribute("rel"),/sponsored/);
+  assert.doesNotMatch(await page.locator("main").innerText(),/fictional-agreement|fictional-report|12.5%|1,875/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.goto(base+"/admin/partners.html");
+  await page.getByRole("button",{name:"Manage",exact:true}).click();await status("profile loaded");
+  await page.locator("#disablePartner").click();await status("Partner paused");
+  await page.goto(base+"/partners.html");await page.waitForFunction(()=>document.querySelector("#marketplaceStatus").textContent.includes("No partner products"));
+  assert.equal(await page.getByRole("heading",{name:"Fictional frozen pack"}).count(),0);
+  assert.deepEqual(errors,[]);
+  console.log("Partner Marketplace mobile browser: draft, approvals, listing publication, verified commission, settlement, link disclosure and pause passed.");
+ }finally{await browser.close();server.close()}
+})().catch(e=>{console.error(e);process.exit(1)});

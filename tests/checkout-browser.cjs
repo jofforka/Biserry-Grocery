@@ -1,0 +1,80 @@
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||"playwright");
+const http=require("node:http"),fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
+const root=path.resolve(__dirname,"..");
+const fixture={
+ products:{
+  rice:{name:"Rice",category:"grains",storefrontSection:"groceries",isActive:true,price:500,stock:5,availabilityMode:"confirmed",catalogueRevision:"r1"},
+  frozen:{name:"Frozen Chicken",category:"frozen",storefrontSection:"fresh",isActive:true,price:2500,stock:4,availabilityMode:"confirmed",catalogueRevision:"r1"},
+  stale:{name:"Legacy",category:"grains",storefrontSection:"groceries",isActive:true,price:200,stock:4},
+  preorder:{name:"Fish (pre-order)",category:"fresh",storefrontSection:"fresh",isActive:true,price:900,stock:10,availabilityMode:"confirmed",catalogueRevision:"r1"}
+ },
+ delivery_zones:{zone1:{zone:"Fixture zone",isActive:true,fee:2000,commissionPercent:20,biserryCommission:400,riderEarning:1600,coldChainAvailable:false},zone2:{zone:"Fixture cold chain",isActive:true,fee:2500,commissionPercent:20,biserryCommission:500,riderEarning:2000,coldChainAvailable:true}},
+ orderTracking:{legacy1:{total:1000,paymentStatus:"Unpaid",deliveryReleaseStatus:"Locked",orderStatus:"Pending",fulfillment:"Pickup"}},
+ app_config:{payment:{bankName:"Fixture Bank",accountName:"Fictional",accountNumber:"1234567890"}}
+};
+const firebaseStub=`
+const store=${JSON.stringify(fixture)};
+const writes=JSON.parse(localStorage.getItem("__checkoutWrites")||"[]");
+for(const w of writes){store[w.collection]??={};store[w.collection][w.id]={...store[w.collection][w.id],...w.data}}
+export const auth={currentUser:location.pathname.includes("/admin/")?{uid:"mFmTWqhWOxfxE9G0yHDuzZrmKy13"}:null},db={};
+export const authReady=Promise.resolve(auth.currentUser);
+export const collection=(db,name)=>({name});export const query=(col,...parts)=>({...col,parts});
+export const where=(field,op,value)=>({field,op,value});export const orderBy=()=>({});export const limit=()=>({});export const startAfter=()=>({});
+export const onAuthStateChanged=(a,cb)=>{queueMicrotask(()=>cb(auth.currentUser));return()=>{}};
+export const signOut=async()=>{};export const signInWithEmailAndPassword=async()=>({user:auth.currentUser});
+let counter=0;
+export const doc=(d,name,id)=>name===undefined?({name:d.name,id:"order-"+(++counter)}):({name,id});
+export const serverTimestamp=()=>Date.now();
+const snap=(id,value)=>({id,exists:()=>value!==undefined,data:()=>value,get:k=>value?.[k]});
+export const getDoc=async ref=>snap(ref.id,store[ref.name]?.[ref.id]);
+export const getDocs=async ref=>{const docs=Object.entries(store[ref.name]||{}).filter(([id,v])=>!ref.parts||ref.parts.every(p=>!p.field||p.op!=="=="||v[p.field]===p.value)).map(([id,v])=>snap(id,v));return {docs,size:docs.length,empty:!docs.length,forEach:cb=>docs.forEach(cb)};};
+function write(ref,data){store[ref.name]??={};store[ref.name][ref.id]={...store[ref.name][ref.id],...data};writes.push({collection:ref.name,id:ref.id,data});localStorage.setItem("__checkoutWrites",JSON.stringify(writes))}
+export const setDoc=async(ref,data)=>write(ref,data);export const updateDoc=setDoc;
+export const addDoc=async(ref,data)=>{const id="add-"+(++counter);write({name:ref.name,id},data);return{id}};
+export const writeBatch=()=>{const batch=[];return {set:(...args)=>batch.push(args),commit:async()=>{for(const args of batch)write(...args);localStorage.setItem("__checkoutBatchSize",String(batch.length))}}};
+export const runTransaction=async(db,fn)=>fn({get:getDoc,set:write,update:write});
+export const onSnapshot=()=>()=>{};
+`;
+(async()=>{
+ const server=http.createServer((req,res)=>{const file=path.join(root,new URL(req.url,"http://localhost").pathname);try{res.setHeader("Content-Type",file.endsWith(".js")?"application/javascript":file.endsWith(".css")?"text/css":file.endsWith(".html")?"text/html":"application/octet-stream");res.end(fs.readFileSync(file))}catch{res.statusCode=404;res.end("not found")}});
+ await new Promise(r=>server.listen(0,"127.0.0.1",r));
+ const launch={headless:true};if(process.env.CHROMIUM_EXECUTABLE)launch.executablePath=process.env.CHROMIUM_EXECUTABLE;
+ const browser=await chromium.launch(launch),page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:"block"});
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.route("**/js/firebase-service.js",route=>route.fulfill({contentType:"application/javascript",body:firebaseStub}));
+ page.on("dialog",d=>d.accept());
+ const base="http://127.0.0.1:"+server.address().port;
+ async function basket(ids){
+  await page.goto(base+"/checkout.html");await page.evaluate(items=>{localStorage.setItem("biserryCart",JSON.stringify(items.map(({id,p})=>({cartId:id,productId:id,variantId:null,name:p.name,price:p.price,quantity:1,stock:p.stock,collection:p.storefrontSection}))))},ids.map(id=>({id,p:fixture.products[id]})));await page.reload();
+  await page.waitForFunction(()=>document.getElementById("deliveryZone").options.length===3);
+ }
+ try{
+  await page.goto(base+"/payment.html?order=legacy1");await page.locator("#paymentProofForm").waitFor({state:"visible"});
+  await basket(["stale"]);await page.waitForFunction(()=>document.getElementById("checkoutError").textContent.includes("requires availability"));assert.equal(await page.locator("#placeOrderBtn").isDisabled(),true);
+  await basket(["preorder"]);await page.waitForFunction(()=>document.getElementById("checkoutError").textContent.includes("requires availability"));assert.equal(await page.locator("#placeOrderBtn").isDisabled(),true);
+  await basket(["rice","frozen"]);await page.locator("#coldChainPanel").waitFor({state:"visible"});
+  await page.locator("#deliveryZone").selectOption("zone1");assert.match(await page.locator("#checkoutDeliveryFee").innerText(),/2,000/);assert.match(await page.locator("#checkoutTotal").innerText(),/5,000/);
+  assert.match(await page.locator("#coldChainNote").innerText(),/not confirmed/);await page.locator("#coldChainAck").check();assert.equal(await page.locator("#placeOrderBtn").isDisabled(),true);
+  await page.locator("#deliveryZone").selectOption("zone2");assert.equal(await page.locator("#coldChainAck").isChecked(),false);await page.locator("#coldChainAck").check();assert.equal(await page.locator("#placeOrderBtn").isDisabled(),false);
+  await page.locator("#fulfillment").selectOption("Pickup");await page.locator("#coldChainAck").check();assert.match(await page.locator("#checkoutDeliveryFee").innerText(),/0/);
+  await page.locator("#customerName").fill("Fictional Customer");await page.locator("#customerPhone").fill("08000000000");
+  await page.locator("#timingMode").selectOption("scheduled");await page.locator("#requestedDate").fill("2099-01-02");await page.locator("#requestedWindow").selectOption("morning");await page.locator("#substitutionPreference").selectOption("omit");await page.locator("#orderNote").fill("Fixture instruction");
+  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth);assert.equal(overflow,false);
+  await page.locator("#placeOrderBtn").click();await page.waitForURL("**/order-success.html?order=order-1");
+  const writes=await page.evaluate(()=>JSON.parse(localStorage.getItem("__checkoutWrites")));
+  assert.equal(writes.length,2);assert.equal(await page.evaluate(()=>localStorage.getItem("__checkoutBatchSize")),"2");
+  const o=writes.find(w=>w.collection==="orders").data,t=writes.find(w=>w.collection==="orderTracking").data;
+  assert.equal(o.paymentReady,false);assert.equal(o.coldChainRequired,true);assert.equal(o.total,3000);assert.equal(o.fulfillment,"Pickup");assert.equal(o.fulfilmentPreferences.requestedDate,"2099-01-02");
+  assert.match(o.orderNote,/No substitutes/);assert.equal(t.paymentReady,false);assert.equal(t.coldChainRequired,true);assert.doesNotMatch(JSON.stringify(t),/Fictional|Fixture instruction|08000000000|2099/);
+  assert.equal(await page.locator("#payOrderLink").isVisible(),false);assert.equal(await page.locator("#dispatchOrderLink").isVisible(),false);
+  await page.goto(base+"/payment.html?order=order-1");await page.waitForFunction(()=>document.getElementById("paymentStatusPill").textContent==="Awaiting confirmation");
+  assert.doesNotMatch(await page.locator("#paymentBankDetails").innerText(),/Fixture Bank|1234567890/);assert.equal(await page.locator("#paymentProofForm").isVisible(),false);
+  await page.goto(base+"/track-order.html?order=order-1");await page.locator("#trackOrderResult").waitFor({state:"visible"});assert.match(await page.locator("#trackOrderResult").innerText(),/Awaiting stock & handover confirmation/);
+  await page.goto(base+"/admin/orders.html");await page.getByRole("button",{name:"Confirm availability & open payment"}).click();await page.waitForFunction(()=>document.getElementById("ordersTable").innerText.includes("Availability and handover accepted"));
+  await page.goto(base+"/payment.html?order=order-1");await page.locator("#paymentProofForm").waitFor({state:"visible"});assert.match(await page.locator("#paymentBankDetails").innerText(),/Fixture Bank/);
+  await page.goto(base+"/admin/delivery-zones.html");await page.locator('[data-edit="zone1"]').click();assert.equal(await page.locator("#zoneColdChainAvailable").isChecked(),false);
+  await page.locator("#zoneColdChainAvailable").check();await page.locator("#saveZoneBtn").click();await page.waitForFunction(()=>document.getElementById("zoneStatus").textContent==="Delivery zone saved.");
+  const zoneWrites=await page.evaluate(()=>JSON.parse(localStorage.getItem("__checkoutWrites")).filter(w=>w.collection==="delivery_zones"));assert.equal(zoneWrites.at(-1).data.coldChainAvailable,true);assert.equal(zoneWrites.at(-1).id,"zone1");
+  assert.equal(errors.length,0,errors.join("\n"));console.log("Mobile checkout acceptance: stale & pre-order hold, known-zone cold-chain gate, pickup, exact total, requested date and substitutions, atomic order/tracking, private notes, payment blocked then enabled by explicit admin confirmation.");
+ }finally{await browser.close();server.close();}
+})().catch(e=>{console.error(e);process.exit(1)});

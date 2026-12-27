@@ -4,7 +4,7 @@ import {productSection} from "./catalogue-sections.js";
 import {parseSupplierList,planCatalogueRefresh,catalogueFingerprint,masterCandidates} from "./catalogue-refresh-policy.js";
 import {formatCsv} from "./fresh-price-policy.js";
 
-const $=id=>document.getElementById(id), section=$("refreshSection"),markup=$("refreshMarkup"),rounding=$("refreshRounding"),supplier=$("refreshSupplier"),file=$("refreshFile"),pasted=$("refreshPaste"),status=$("refreshStatus"),issues=$("refreshIssues"),table=$("refreshPreview"),retire=$("refreshRetire"),retireDetails=$("refreshRetireDetails"),complete=$("confirmCompleteList"),publish=$("publishRefresh"),preview=$("previewRefresh");
+const $=id=>document.getElementById(id), section=$("refreshSection"),listType=$("refreshListType"),markup=$("refreshMarkup"),rounding=$("refreshRounding"),supplier=$("refreshSupplier"),snapshotDate=$("refreshSnapshotDate"),validUntil=$("refreshValidUntil"),file=$("refreshFile"),pasted=$("refreshPaste"),status=$("refreshStatus"),issues=$("refreshIssues"),table=$("refreshPreview"),retire=$("refreshRetire"),retireDetails=$("refreshRetireDetails"),complete=$("confirmCompleteList"),publish=$("publishRefresh"),preview=$("previewRefresh");
 const money=v=>new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:2}).format(v);
 const template=["name","option","sku","variantSku","productId","variantId","category","wholesaleCost","quantity","available","markupPct","sellingPrice","createNew"];
 let plan=null,sourceRows=null,options=null,busy=false,masterIndexPromise=null;
@@ -28,7 +28,7 @@ function render(result){
  issues.replaceChildren();table.replaceChildren();retire.replaceChildren();retireDetails.hidden=true;
  for(const row of result.matched||[]){
   const tr=document.createElement("tr");
-  for(const v of [row.name+(row.option?" • "+row.option:""),money(row.cost),(row.priorPrice===null?"New":money(row.priorPrice))+" → "+money(row.retail),!row.available?"Retired":row.quantity===null?"Listed; quantity not confirmed":row.quantity+" packs",row.kind]){
+  for(const v of [row.name+(row.option?" • "+row.option:""),money(row.cost),(row.priorPrice===null?"New":money(row.priorPrice))+" → "+money(row.retail),row.grossProfit==null?"—":money(row.grossProfit)+" • "+row.grossMarginPct+"% margin",!row.available?"Retired":row.mode==="preorder"?"Pre-order · confirm first":row.quantity===null?"Enquiry; stock not confirmed":row.quantity+" packs",row.kind]){
    const td=document.createElement("td");td.textContent=v;tr.append(td);
   }
   table.append(tr);
@@ -38,7 +38,7 @@ function render(result){
  retireDetails.hidden=!result.retire.length;
  setStatus(result.activeBefore+" currently active → "+result.published+" products listed. "+result.retire.length+" existing active products will be deactivated. Unlisted variants will be inactive; "+result.newItems.length+" catalogue candidates or explicitly new products will be added.");
 }
-const changeInputs=[section,markup,rounding,supplier,file,pasted];
+const changeInputs=[section,listType,markup,rounding,supplier,snapshotDate,validUntil,file,pasted];
 for(const e of changeInputs)e.addEventListener("input",()=>{if(plan){reset();setStatus("List or pricing settings changed; review the new selection.")}});
 complete.addEventListener("change",sync);
 $("downloadRefreshTemplate").addEventListener("click",()=>downloadCsv("biserry-price-list-template.csv",[template]));
@@ -55,7 +55,9 @@ preview.addEventListener("click",async()=>{
  try{
   const content=file.files[0]?await file.files[0].text():pasted.value;
   sourceRows=parseSupplierList(content);
-  options={section:section.value,markupPct:markup.value,roundingStep:Number(rounding.value),supplier:supplier.value.trim(),masterIndex:await loadMasterIndex()};
+  if(listType.value!=="complete")throw new Error("Select a complete current supplier snapshot. Partial updates cannot retire unlisted stock; use Products or the Fresh & Frozen pricing desk.");
+  if(!snapshotDate.value)throw new Error("Enter the date the supplier confirmed the stock list.");
+  options={snapshotDate:snapshotDate.value,validUntil:validUntil.value,section:section.value,markupPct:markup.value,roundingStep:Number(rounding.value),supplier:supplier.value.trim(),masterIndex:await loadMasterIndex()};
   plan=planCatalogueRefresh(await readCatalogue(),sourceRows,options);
   render(plan);
  }catch(e){setStatus(e.message);plan=null;}
@@ -66,6 +68,7 @@ publish.addEventListener("click",async()=>{
  if(!confirm("Replace "+(plan.section==="fresh"?"Fresh Food":"Groceries & Provisions")+" availability with this complete list? "+plan.published+" products will be active and "+plan.retire.length+" existing listings will be deactivated."))return;
  busy=true;preview.disabled=true;sync();changeInputs.forEach(e=>e.disabled=true);complete.disabled=true;setStatus("Rechecking prices and inventory before an atomic publish…");
  try{
+   if(listType.value!=="complete")throw new Error("Complete list not confirmed.");
    const latest=planCatalogueRefresh(await readCatalogue(),sourceRows,options);
    if(latest.errors.length||JSON.stringify(latest)!==JSON.stringify(plan))throw new Error("The catalogue changed since preview. Review the latest list before publishing.");
    const refreshRef=doc(collection(db,"catalogueRefreshes"));
@@ -87,7 +90,7 @@ publish.addEventListener("click",async()=>{
        tx.set(ref,{...item.publicData,catalogueRevision:refreshRef.id,createdAt:time,updatedAt:time});
        tx.set(doc(db,"productOperations",ref.id),{...item.privateData,lastRefreshId:refreshRef.id,updatedAt:time});
      }
-     tx.set(refreshRef,{section:plan.section,supplier:plan.supplier,markupPct:plan.markupPct,roundingStep:plan.roundingStep,activeBefore:plan.activeBefore,activeAfter:plan.published,retired:plan.retire.length,newProducts:created.length,createdAt:time});
+     tx.set(refreshRef,{section:plan.section,supplier:plan.supplier,markupPct:plan.markupPct,roundingStep:plan.roundingStep,snapshotDate:plan.snapshotDate,validUntil:plan.validUntil,activeBefore:plan.activeBefore,activeAfter:plan.published,retired:plan.retire.length,newProducts:created.length,createdAt:time});
    });
    const count=plan.published,retired=plan.retire.length;reset();file.value="";pasted.value="";
    setStatus("Published "+count+" confirmed listings and deactivated "+retired+" products. Other collection unchanged.");

@@ -1,0 +1,24 @@
+# External marketplace partner integration
+This is an opt-in commercial integration, separate from Biserry's internal procurement and Fresh Food fulfilment. No existing catalogue document or supplier identity is modified. The live website does not contact partners except when a customer deliberately follows their approved product link.
+
+## Referral operation (no added paid infrastructure)
+1. Obtain partner approval to display specific products, approved public referral/tracking scheme, commission rate/eligible amount, reconciliation evidence, checkout/fulfilment, returns and service-area terms. The site cannot grant attribution by itself.
+2. Use **Admin → Partner Marketplace** to create a private profile (no credentials). Frozen.ng is not preactivated; the partner's own API/affiliate availability and agreement have not been verified.
+3. Once terms are complete, enable the reviewed referral seller, save product drafts using exact verified product paths on the approved domain, and publish them individually.
+4. Customer sees independent seller disclosure and leaves Biserry for seller checkout. Query mode appends only the partner's approved public referral parameter and code; manual mode shows the approved public code. Stock, price, payment, fulfilment, refunds are handled by the external seller, not the Biserry cart.
+5. Reconcile completed orders from actual partner statements. A unique (case-insensitive) external order reference and exact seller-domain deduplication registry prevent duplicate recording, even across agreement profiles. Record each order under the original applicable agreement. Do not create a new seller profile or exact-domain alias to report the same sale again. Use the agreed eligible amount, rate, and evidence reference; record only confirmed eligible sales. "Earned" is not cash received. Mark settled/reversed only using evidence. No automated payment, tracking-pixel claims, sales estimates or affiliate earnings from clicks.
+6. Pausing or editing a partner atomically removes its directory index and denies reads of prior published offers. Re-enable starts a new revision; review and republish offers. Drafts and historical ledger remain private. A previously published profile cannot change its seller domain, commercial model, agreement reference, tracking method or code, or commission rate. Pause it and create a separately reviewed agreement profile for new terms; preserve the original profile and ledger for late historical reports.
+
+## Integrated ordering (blocked, no deployed endpoint)
+The profile can record the intended integrated model and public API/feed review notes. Integrated activation is denied by the UI and Firestore rules. The server-only `partner-adapter.cjs` defines the expected provider operations and tested private-draft snapshot normalization and an authorized idempotent handoff plan (no network). It is not exported from the Cloud Functions entry point, cannot make requests, and has no credentials.
+
+To activate:
+- Obtain permission and a documented API/feed contract, exact authenticated origin, inventory/catalogue synchronization, order submissions and status callbacks, security and retry semantics, customer-data processing agreement, commercial/refund/settlement terms, and test accounts.
+- Implement server-side adapter receiving scoped secrets through secure provider environment configuration. No API credentials in browser code, repository, public URL parameters, or Firestore client records. Review hosting/usage cost before enabling any billed service.
+- Verify authenticated catalogue snapshots and stock/version expiry, normalize into private review before publishing. Never present estimated product availability as verified.
+- Verify authoritative payment before releasing fulfilment, pass only necessary consented customer delivery fields, enforce per-partner access, persist idempotency key and order digest before network requests, verify callback signatures, reconcile duplicate/late events and actual receipt. Reconcile commission after completion and handle reversals.
+- Validate end-to-end with the specific partner, test retries/duplicates/refund/stock changes, and obtain production go-live authorization. Only then change activation rules. No claim of a current Frozen.ng integration.
+
+## Deployment
+Deploy matching Firestore rules before the new admin page. Public queries require `partnerDirectory.active == true`; offer reads are revision-bound. Private `partnerAccounts`, its `offers` and `sales` are admin-only. Public projections are field-allowlisted; commission/contract data cannot be published within them.
+Run `node --test tests/partner-policy.test.cjs tests/partner-adapter.test.cjs`, browser `tests/partner-browser.cjs` with Playwright Chromium, and `tests/firestore-partners.cjs` with Firebase Firestore emulator. Never seed synthetic partner data into the production database.

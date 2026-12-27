@@ -3,6 +3,8 @@ import {
   sendEmailVerification, sendPasswordResetEmail, signOut, onAuthStateChanged,
   collection, getDocs, query, where, limit, doc, getDoc, setDoc, serverTimestamp
 } from "./firebase-service.js";
+import { productSection, productAvailability } from "./catalogue-sections.js";
+import { mergeCart, itemKey } from "./retention-policy.js";
 
 const authCard=document.getElementById("accountAuthCard"),profile=document.getElementById("accountProfile"),loginForm=document.getElementById("customerLoginForm"),registerForm=document.getElementById("customerRegisterForm"),ordersEl=document.getElementById("customerOrders"),listsEl=document.getElementById("customerShoppingLists");
 let customerData={};
@@ -125,50 +127,57 @@ async function persistLists(){
 }
 
 async function rebuildCartFromItems(items=[]){
-  const cache=new Map(),cart=[];let skipped=0,adjusted=0;
-  for(const old of items){
+  const cache=new Map(),cart=[],requestedItems=new Map();let skipped=0,adjusted=0;
+  let existing=[];try{const parsed=JSON.parse(localStorage.getItem("biserryCart")||"[]");if(Array.isArray(parsed))existing=parsed}catch{}
+  const existingQuantities=new Map();
+  for(const i of existing){const k=itemKey(i.productId,i.variantId);existingQuantities.set(k,(existingQuantities.get(k)||0)+Math.max(0,Number(i.quantity)||0))}
+  for(const old of items){const k=itemKey(old.productId,old.variantId),q=Number(old.quantity);if(!old.productId||!Number.isSafeInteger(q)||q<1){skipped++;continue;}requestedItems.set(k,{...old,quantity:q+(requestedItems.get(k)?.quantity||0)})}
+  for(const old of requestedItems.values()){
     const productId=String(old.productId||"").trim();
     if(!productId){skipped++;continue;}
-    if(!cache.has(productId))cache.set(productId,await getDoc(doc(db,"products",productId)));
+    if(!cache.has(productId)){
+      try{cache.set(productId,await getDoc(doc(db,"products",productId)));}
+      catch(e){if(e?.code==="permission-denied"){skipped++;continue;}throw e;}
+    }
     const snap=cache.get(productId);
     if(!snap.exists()){skipped++;continue;}
     const p=snap.data();
     if(p.isActive!==true){skipped++;continue;}
 
-    const requested=Math.max(1,Number(old.quantity||1));
+    const requested=Math.max(1,Number(old.quantity||1)),already=existingQuantities.get(itemKey(productId,old.variantId))||0;
     if(old.variantId){
       const v=(p.variants||[]).find(x=>String(x.id)===String(old.variantId)&&x.isActive!==false);
-      if(!v||Number(v.price||0)<=1||Number(v.stock||0)<=0){skipped++;continue;}
-      const qty=Math.min(requested,Number(v.stock||0));if(qty<requested)adjusted++;
+      if(!v||productAvailability(p,v).kind!=="confirmed"||Number(v.price||0)<=1||Number(v.stock||0)<=0){skipped++;continue;}
+      const qty=Math.min(requested,Math.max(0,Number(v.stock||0)-already));if(qty<requested)adjusted++;if(qty<=0)continue;
       cart.push({
         cartId:`${productId}__${v.id}`,productId,variantId:v.id,
         name:`${p.name||old.name||"Product"} - ${v.name||"Option"}`,
-        price:Number(v.price),stock:Number(v.stock||0),imageUrl:v.imageUrl||p.imageUrl||"assets/logo.png",quantity:qty
+        price:Number(v.price),stock:Number(v.stock||0),imageUrl:v.imageUrl||p.imageUrl||"assets/logo.png",quantity:qty,collection:productSection(p)
       });
     }else{
-      if(p.hasVariants||Number(p.price||0)<=1||Number(p.stock||0)<=0){skipped++;continue;}
-      const qty=Math.min(requested,Number(p.stock||0));if(qty<requested)adjusted++;
+      if(p.hasVariants||productAvailability(p,null).kind!=="confirmed"||Number(p.price||0)<=1||Number(p.stock||0)<=0){skipped++;continue;}
+      const qty=Math.min(requested,Math.max(0,Number(p.stock||0)-already));if(qty<requested)adjusted++;if(qty<=0)continue;
       cart.push({
         cartId:productId,productId,variantId:null,name:p.name||old.name||"Product",
-        price:Number(p.price),stock:Number(p.stock||0),imageUrl:p.imageUrl||"assets/logo.png",quantity:qty
+        price:Number(p.price),stock:Number(p.stock||0),imageUrl:p.imageUrl||"assets/logo.png",quantity:qty,collection:productSection(p)
       });
     }
   }
-  localStorage.setItem("biserryCart",JSON.stringify(cart));
+  if(cart.length)localStorage.setItem("biserryCart",JSON.stringify(mergeCart(existing,cart)));
   return {cart,skipped,adjusted};
 }
 function cartRefreshMessage(result){
   const parts=[];
   if(result.skipped)parts.push(`${result.skipped} unavailable item${result.skipped===1?" was":"s were"} skipped`);
   if(result.adjusted)parts.push(`${result.adjusted} quantit${result.adjusted===1?"y was":"ies were"} reduced to current stock`);
-  return parts.length?"Cart refreshed from the live catalogue: "+parts.join("; ")+".":"Cart refreshed with current Biserry prices and stock.";
+  return parts.length?"Available quantities added from the live catalogue; existing cart preserved: "+parts.join("; ")+".":"Added to your existing cart with current Biserry prices and stock.";
 }
 
 window.loadSavedList=async i=>{
   const l=(customerData.savedLists||[])[i];if(!l)return;
   try{
     const result=await rebuildCartFromItems(l.items||[]);
-    if(!result.cart.length)return alert("None of the products in this saved list are currently available.");
+    if(!result.cart.length)return alert("No available additional quantity from this list. Your existing cart was not changed.");
     alert(cartRefreshMessage(result));
     location.href="cart.html";
   }catch(e){alert("Could not refresh this saved list: "+(e?.message||"Please try again."))}
@@ -192,7 +201,7 @@ window.buyOrderAgain=async id=>{
   const order=window.__biserryOrders?.find(x=>x.id===id);if(!order)return;
   try{
     const result=await rebuildCartFromItems(order.items||[]);
-    if(!result.cart.length)return alert("None of the products from this order are currently available.");
+    if(!result.cart.length)return alert("No available additional quantity from this order. Your existing cart was not changed.");
     alert(cartRefreshMessage(result));
     location.href="cart.html";
   }catch(e){alert("Could not rebuild this order: "+(e?.message||"Please try again."))}

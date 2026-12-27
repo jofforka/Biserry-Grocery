@@ -305,7 +305,8 @@ async function prepareVariantsForSave() {
       price: Number(variant.price || 0),
       stock: Number(variant.stock || 0),
       imageUrl,
-      ...(variant.isActive===false?{isActive:false}:{})
+      ...(variant.isActive===false?{isActive:false}:{}),
+      ...(variant.availabilityMode?{availabilityMode:variant.availabilityMode}:{})
     });
   }
 
@@ -674,6 +675,19 @@ form.addEventListener("submit", async (event) => {
   }
 
   const original=editingId?getLoadedProduct(editingId):null;
+  if(original?.isActive===true&&productData.isActive){
+    if(Boolean(original.hasVariants)!==hasOptions){alert("Change the pack structure on an inactive draft and republish from the complete list.");return;}
+    if(hasOptions){
+      const previous=new Map((original.variants||[]).map(v=>[String(v.id),v]));
+      productData.variants=productData.variants.map(v=>{
+        const old=previous.get(String(v.id));
+        return old?{...v,...(old.isActive===false?{isActive:false}:{}),...(old.availabilityMode?{availabilityMode:old.availabilityMode}:{})}:{...v,isActive:false,availabilityMode:"unavailable"};
+      });
+      const listed=productData.variants.filter(v=>v.isActive!==false);
+      if(!listed.length){alert("No active packs remain. Deactivate or use the complete catalogue refresh.");return;}
+      productData.price=Number(listed[0].price||0);productData.stock=listed.reduce((sum,v)=>sum+Number(v.stock||0),0);
+    }
+  }
   if(productData.isActive&&(!original||original.isActive!==true)){
     alert("New and inactive products are drafts until included in the complete Catalogue Refresh price list.");return;
   }

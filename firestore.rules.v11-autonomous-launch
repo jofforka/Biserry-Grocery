@@ -56,6 +56,8 @@ service cloud.firestore {
           && request.resource.data.commissionPercent == get(/databases/$(database)/documents/delivery_zones/$(request.resource.data.deliveryZoneId)).data.commissionPercent
           && request.resource.data.biserryCommission == get(/databases/$(database)/documents/delivery_zones/$(request.resource.data.deliveryZoneId)).data.biserryCommission
           && request.resource.data.riderEarning == get(/databases/$(database)/documents/delivery_zones/$(request.resource.data.deliveryZoneId)).data.riderEarning
+          && (request.resource.data.coldChainRequired != true
+              || get(/databases/$(database)/documents/delivery_zones/$(request.resource.data.deliveryZoneId)).data.get('coldChainAvailable',false) == true)
         );
     }
 
@@ -68,7 +70,7 @@ service cloud.firestore {
       return request.resource.data.keys().hasAll(['catalogueRevision','availabilityMode','storefrontSection'])
         && request.resource.data.catalogueRevision is string
         && request.resource.data.catalogueRevision.size() > 0
-        && request.resource.data.availabilityMode in ['confirmed','enquiry']
+        && request.resource.data.availabilityMode in ['confirmed','enquiry','preorder']
         && request.resource.data.storefrontSection in ['groceries','fresh'];
     }
     match /products/{productId} {
@@ -91,6 +93,20 @@ service cloud.firestore {
           || (signedIn() && request.resource.data.customerUid == request.auth.uid)
         )
         && request.resource.data.paymentMethod == 'Bank Transfer'
+        && request.resource.data.orderStatus == 'Pending'
+        && request.resource.data.paymentReady == false
+        && !exists(/databases/$(database)/documents/orderTracking/$(orderId))
+        && existsAfter(/databases/$(database)/documents/orderTracking/$(orderId))
+        && request.resource.data.coldChainRequired is bool
+        && request.resource.data.fulfilmentPreferences is map
+        && request.resource.data.fulfilmentPreferences.keys().hasOnly(['timingMode','requestedDate','requestedWindow','substitutionPreference'])
+        && request.resource.data.fulfilmentPreferences.timingMode in ['earliest','scheduled']
+        && request.resource.data.fulfilmentPreferences.requestedDate is string
+        && request.resource.data.fulfilmentPreferences.requestedWindow in ['anytime','morning','afternoon','evening']
+        && request.resource.data.fulfilmentPreferences.substitutionPreference in ['contact','omit']
+        && request.resource.data.fulfillment in ['Delivery','Pickup']
+        && (request.resource.data.fulfillment != 'Pickup' || request.resource.data.deliveryFee == 0)
+        && request.resource.data.dispatchStatus == (request.resource.data.fulfillment == 'Delivery' ? 'Not Requested' : 'Not Required')
         && request.resource.data.paymentStatus == 'Unpaid'
         && request.resource.data.deliveryReleaseStatus == 'Locked'
         && validDeliveryZoneForNewOrder();
@@ -106,12 +122,32 @@ service cloud.firestore {
                             || (resource.data.paymentStatus == 'Paid' && resource.data.deliveryReleaseStatus == 'Authorized')));
       allow delete: if isAdmin();
     }
+    function validNewTracking(orderId) {
+      let order = getAfter(/databases/$(database)/documents/orders/$(orderId)).data;
+      let t = request.resource.data;
+      return (order.get('customerUid',null) == null || (signedIn() && order.customerUid == request.auth.uid) || isAdmin())
+        && t.orderStatus == order.orderStatus
+        && t.paymentStatus == order.paymentStatus
+        && t.get('paymentReady',true) == order.get('paymentReady',true)
+        && t.get('coldChainRequired',false) == order.get('coldChainRequired',false)
+        && t.deliveryReleaseStatus == order.deliveryReleaseStatus
+        && t.dispatchStatus == order.dispatchStatus
+        && t.fulfillment == order.fulfillment
+        && t.total == order.total
+        && t.deliveryZoneId == order.deliveryZoneId
+        && t.deliveryZone == order.deliveryZone
+        && t.deliveryFee == order.deliveryFee
+        && t.commissionPercent == order.commissionPercent
+        && t.biserryCommission == order.biserryCommission
+        && t.riderEarning == order.riderEarning;
+    }
     match /orderTracking/{orderId} {
       allow get: if true;
       allow list: if false;
-      allow create: if exists(/databases/$(database)/documents/orders/$(orderId))
+      allow create: if existsAfter(/databases/$(database)/documents/orders/$(orderId))
+                    && validNewTracking(orderId)
                     && request.resource.data.keys().hasOnly([
-                      'orderStatus','paymentStatus','deliveryReleaseStatus','dispatchStatus','fulfillment','total',
+                      'orderStatus','paymentStatus','paymentReady','coldChainRequired','deliveryReleaseStatus','dispatchStatus','fulfillment','total',
                       'deliveryZoneId','deliveryZone','deliveryFee','commissionPercent','biserryCommission','riderEarning',
                       'createdAt','updatedAt'
                     ])
@@ -139,10 +175,20 @@ service cloud.firestore {
                     );
       allow delete: if isAdmin();
     }
+    function paymentReadyForOrder(orderId) {
+      return get(/databases/$(database)/documents/orders/$(orderId)).data.get('paymentReady',true) == true
+        && get(/databases/$(database)/documents/orders/$(orderId)).data.orderStatus != 'Cancelled';
+    }
+    function customerDispatchAllowed(orderId) {
+      return paymentReadyForOrder(orderId)
+        && get(/databases/$(database)/documents/orders/$(orderId)).data.get('coldChainRequired',false) == false
+        && get(/databases/$(database)/documents/orders/$(orderId)).data.get('fulfillment','Delivery') == 'Delivery';
+    }
     match /paymentProofs/{orderId} {
       allow get: if isAdmin() || validOrderRequester(orderId);
       allow list: if isAdmin();
       allow create: if validOrderRequester(orderId)
+                    && paymentReadyForOrder(orderId)
                     && request.resource.data.orderId == orderId
                     && request.resource.data.amount == get(/databases/$(database)/documents/orders/$(orderId)).data.total
                     && request.resource.data.status == 'Awaiting Verification'
@@ -151,6 +197,7 @@ service cloud.firestore {
                     ]);
       allow update: if isAdmin()
                     || (validOrderRequester(orderId)
+                        && paymentReadyForOrder(orderId)
                         && resource.data.status != 'Approved'
                         && request.resource.data.status == 'Awaiting Verification'
                         && request.resource.data.orderId == resource.data.orderId
@@ -179,6 +226,7 @@ service cloud.firestore {
     match /dispatchRequests/{orderId} {
       allow create: if request.resource.data.orderId == orderId
                     && validOrderRequester(orderId)
+                    && customerDispatchAllowed(orderId)
                     && dispatcherIsPublic(request.resource.data.dispatcherId)
                     && request.resource.data.status == 'Offered'
                     && request.resource.data.zoneId == get(/databases/$(database)/documents/orders/$(orderId)).data.deliveryZoneId
@@ -198,6 +246,7 @@ service cloud.firestore {
       allow read: if isAdmin() || validOrderRequester(orderId) || isAssignedDispatcherForRequest();
       allow update: if isAdmin()
                     || (validOrderRequester(orderId)
+                        && customerDispatchAllowed(orderId)
                         && (resource.data.status == 'Declined' || resource.data.status == 'Cancelled')
                         && request.resource.data.status == 'Offered'
                         && dispatcherIsPublic(request.resource.data.dispatcherId)
@@ -337,7 +386,60 @@ service cloud.firestore {
     }
 
     match /delivery_zones/{zoneId} { allow read: if true; allow create, update, delete: if isAdmin(); }
-    match /farmers_market_requests/{requestId} { allow create: if true; allow read, update, delete: if isAdmin(); }
+    // A market request is a private quote workflow, not a payment or a paid order.
+    function validMarketRequest() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['customerName','customerPhone','deliveryAddress','shoppingList','budgetRange','preferredDeliveryDate','notes','status','createdAt','customerUid','requestKind','requestLines','fulfillment','frequency','organisation','version'])
+        && d.keys().hasAll(['customerName','customerPhone','deliveryAddress','shoppingList','budgetRange','preferredDeliveryDate','notes','status','createdAt'])
+        && d.status == 'New' && d.createdAt == request.time
+        && d.customerName is string && d.customerName.size() >= 2 && d.customerName.size() <= 120
+        && d.customerPhone is string && d.customerPhone.size() >= 7 && d.customerPhone.size() <= 30
+        && d.deliveryAddress is string && d.deliveryAddress.size() >= 1 && d.deliveryAddress.size() <= 300
+        && d.shoppingList is string && d.shoppingList.size() >= 1 && d.shoppingList.size() <= 6000
+        && d.budgetRange is string && d.budgetRange.size() <= 120
+        && d.preferredDeliveryDate is string && d.preferredDeliveryDate.size() <= 10
+        && d.notes is string && d.notes.size() <= 1000
+        && (d.get('customerUid',null) == null || (signedIn() && d.customerUid == request.auth.uid))
+        && (!d.keys().hasAny(['version']) || (
+          d.version == 2
+          && d.keys().hasAll(['customerUid','requestKind','requestLines','fulfillment','frequency','organisation'])
+          && d.requestKind in ['market','bulk','business']
+          && d.requestLines is list && d.requestLines.size() >= 1 && d.requestLines.size() <= 30
+          && d.fulfillment in ['Delivery','Pickup']
+          && d.frequency in ['One-time','Weekly','Fortnightly','Monthly']
+          && d.organisation is string && d.organisation.size() <= 120
+        ));
+    }
+    function ownsMarketRequest() {
+      return signedIn() && resource.data.get('version',1) == 2 && resource.data.get('customerUid',null) == request.auth.uid;
+    }
+    function validMarketQuoteResponse() {
+      return ownsMarketRequest()
+        && resource.data.status == 'Quoted'
+        && resource.data.quoteResponse == 'Pending'
+        && resource.data.quoteId is string
+        && resource.data.quoteExpiresAt is timestamp
+        && resource.data.quoteExpiresAt > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quoteResponse','quoteRespondedAt','respondedQuoteId'])
+        && request.resource.data.quoteResponse in ['Accepted','Declined']
+        && request.resource.data.quoteRespondedAt == request.time
+        && request.resource.data.respondedQuoteId == resource.data.quoteId;
+    }
+    function validMarketAdminUpdate() {
+      let d = request.resource.data;
+      // V2 records are customer-visible. Keep their schema customer-safe; never promote old
+      // potentially private historical documents into the customer-readable version.
+      return (resource.data.get('version',1) != 2 && d.get('version',1) != 2)
+        || (resource.data.get('version',1) == 2 && d.version == 2
+            && d.customerUid == resource.data.customerUid
+            && d.keys().hasOnly(['customerName','customerPhone','deliveryAddress','shoppingList','budgetRange','preferredDeliveryDate','notes','status','createdAt','customerUid','requestKind','requestLines','fulfillment','frequency','organisation','version','quoteId','quoteLines','quoteSubtotal','quoteDeliveryFee','quoteTotal','quoteNote','quoteResponse','respondedQuoteId','quoteRespondedAt','quoteExpiresAt','quoteCreatedAt','updatedAt','responseRecordedBy','orderRef']));
+    }
+    match /farmers_market_requests/{requestId} {
+      allow create: if validMarketRequest();
+      allow get, list: if isAdmin() || ownsMarketRequest();
+      allow update: if (isAdmin() && validMarketAdminUpdate()) || validMarketQuoteResponse();
+      allow delete: if isAdmin();
+    }
     match /inventory_logs/{id} { allow read, create, update, delete: if isAdmin(); }
     match /supplierImports/{id} { allow read, create, update, delete: if isAdmin(); }
     match /catalogueExceptions/{id} { allow read, create, update, delete: if isAdmin(); }
@@ -346,6 +448,169 @@ service cloud.firestore {
     match /settings/{id} { allow read: if true; allow create, update, delete: if isAdmin(); }
     match /app_config/{id} { allow read: if true; allow create, update, delete: if isAdmin(); }
     match /audit_logs/{id} { allow read, create: if isAdmin(); allow update, delete: if false; }
+    // External partner marketplace is separate from private procurement and Biserry orders.
+    function partnerAdminRecord(partnerId) {
+      return /databases/$(database)/documents/partnerAccounts/$(partnerId);
+    }
+    function partnerPublicRecord(partnerId) {
+      return /databases/$(database)/documents/partnerDirectory/$(partnerId);
+    }
+    function partnerOfferRecord(partnerId, offerId) {
+      return /databases/$(database)/documents/partnerAccounts/$(partnerId)/offers/$(offerId);
+    }
+    function partnerPublicOffer(partnerId, revision, offerId) {
+      return /databases/$(database)/documents/partnerDirectory/$(partnerId)/revisions/$(revision)/offers/$(offerId);
+    }
+    function approvedReferral(p) {
+      return p.mode == 'referral' && p.integrationState == 'not-requested'
+        && p.tracking in ['query','manual']
+        && p.agreementConfirmed == true && p.attributionConfirmed == true && p.termsConfirmed == true
+        && p.agreementRef is string && p.agreementRef.size() > 0
+        && p.trackingCode is string && p.trackingCode.matches('[A-Za-z0-9_-]{1,80}')
+        && (p.tracking == 'manual' || p.trackingParameter.matches('[A-Za-z0-9_-]{1,80}'))
+        && p.commissionBps is int && p.commissionBps >= 0 && p.commissionBps <= 10000;
+    }
+    function validPartnerProfile(p) {
+      return p.keys().hasOnly(['name','domain','mode','tracking','trackingParameter','trackingCode','commissionBps',
+        'agreementRef','agreementConfirmed','attributionConfirmed','termsConfirmed','integrationNote','integrationState',
+        'state','revision','everPublished','updatedAt'])
+        && p.name is string && p.name.size() > 0 && p.name.size() <= 120
+        && p.domain is string && p.domain.matches('([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,63}')
+        && p.domain.size() <= 200 && p.mode in ['referral','integrated'] && p.tracking in ['none','query','manual']
+        && p.trackingParameter is string && p.trackingParameter.size() <= 80
+        && p.trackingCode is string && p.trackingCode.size() <= 80
+        && (p.commissionBps == null || (p.commissionBps is int && p.commissionBps >= 0 && p.commissionBps <= 10000))
+        && p.agreementRef is string && p.agreementRef.size() <= 300
+        && p.integrationNote is string && p.integrationNote.size() <= 500
+        && p.agreementConfirmed is bool && p.attributionConfirmed is bool && p.termsConfirmed is bool
+        && p.everPublished is bool
+        && p.integrationState == (p.mode == 'integrated' ? 'pending-server-adapter' : 'not-requested')
+        && p.state in ['draft','paused','active']
+        && p.revision is string && p.revision.size() <= 64 && p.updatedAt == request.time;
+    }
+    function validPartnerProjection(p, q) {
+      return q.keys().hasOnly(['active','name','domain','revision','tracking','referralCode'])
+        && q.active == true && q.name == p.name && q.domain == p.domain && q.revision == p.revision
+        && q.tracking == p.tracking && q.referralCode == (p.tracking == 'manual' ? p.trackingCode : '');
+    }
+    function partnerStateConsistent(partnerId, p) {
+      return (p.state == 'active' && approvedReferral(p) && p.everPublished == true
+          && p.revision.matches('[a-z0-9-]{16,64}') && existsAfter(partnerPublicRecord(partnerId))
+          && validPartnerProjection(p,getAfter(partnerPublicRecord(partnerId)).data))
+        || (p.state in ['paused','draft'] && p.revision == '' && !existsAfter(partnerPublicRecord(partnerId)));
+    }
+    function partnerOfferURL(url,p) {
+      return url is string && url.size() <= 1300 && url.matches('https://[^/]+/[^#]*') && url.split('/')[2] == p.domain;
+    }
+    function validPartnerOffer(o,p) {
+      return o.keys().hasOnly(['name','category','description','path','checkoutUrl','reviewed','publishedRevision','updatedAt'])
+        && o.name is string && o.name.size() > 0 && o.name.size() <= 120
+        && o.description is string && o.description.size() > 0 && o.description.size() <= 300
+        && o.category in ['Frozen food','Fresh food','Groceries','Household','Other']
+        && o.path is string && o.path.size() <= 1000 && o.path.matches('/.*')
+        && o.reviewed is bool && o.publishedRevision is string && o.publishedRevision.size() <= 64
+        && partnerOfferURL(o.checkoutUrl,p) && o.updatedAt == request.time;
+    }
+    function validPublicOffer(o, q,p) {
+      return q.keys().hasOnly(['name','category','description','checkoutUrl'])
+        && q.name == o.name && q.category == o.category && q.description == o.description
+        && q.checkoutUrl == o.checkoutUrl && partnerOfferURL(q.checkoutUrl,p);
+    }
+    function publishedOfferConsistent(partnerId, offerId, o,p) {
+      return (o.publishedRevision == '' && (p.state != 'active' || !existsAfter(partnerPublicOffer(partnerId,p.revision,offerId))))
+       || (p.state == 'active' && p.revision == o.publishedRevision && o.reviewed == true
+        && existsAfter(partnerPublicOffer(partnerId,p.revision,offerId))
+        && validPublicOffer(o,getAfter(partnerPublicOffer(partnerId,p.revision,offerId)).data,p));
+    }
+    function partnerOrderSaleRecord(partnerId, saleId) {
+      return /databases/$(database)/documents/partnerAccounts/$(partnerId)/sales/$(saleId);
+    }
+    function partnerOrderKey(domain, saleId) {
+      return /databases/$(database)/documents/partnerSaleKeys/$(domain)/orders/$(saleId);
+    }
+    function validPartnerSale(partnerId,saleId,s) {
+      let p = get(partnerAdminRecord(partnerId)).data;
+      return p.everPublished == true && approvedReferral(p)
+        && !exists(partnerOrderKey(p.domain,saleId)) && existsAfter(partnerOrderKey(p.domain,saleId))
+        && getAfter(partnerOrderKey(p.domain,saleId)).data.partnerId == partnerId
+        && s.keys().hasOnly(['externalOrderRef','grossKobo','eligibleKobo','commissionBps','commissionKobo',
+          'completedOn','reportRef','status','settlementRef','createdAt','updatedAt'])
+        && s.externalOrderRef is string && s.externalOrderRef.matches('[A-Za-z0-9_-]{1,80}')
+        && s.externalOrderRef.lower() == saleId
+        && s.grossKobo is int && s.grossKobo > 0 && s.grossKobo <= 9999999999
+        && s.eligibleKobo is int && s.eligibleKobo >= 0 && s.eligibleKobo <= s.grossKobo
+        && s.commissionBps == p.commissionBps && s.commissionBps is int
+        && s.commissionKobo is int && s.commissionKobo >= 0
+        && s.commissionKobo * 10000 <= s.eligibleKobo * s.commissionBps + 5000
+        && s.commissionKobo * 10000 > s.eligibleKobo * s.commissionBps - 5000
+        && s.completedOn is string && s.completedOn.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && s.reportRef is string && s.reportRef.size() > 0 && s.reportRef.size() <= 300
+        && s.status == 'earned' && s.settlementRef == '' && s.createdAt == request.time && s.updatedAt == request.time;
+    }
+    match /partnerAccounts/{partnerId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && validPartnerProfile(request.resource.data)
+        && partnerStateConsistent(partnerId,request.resource.data);
+      allow update: if isAdmin() && validPartnerProfile(request.resource.data)
+        && (resource.data.everPublished == false || (request.resource.data.everPublished == true
+          && request.resource.data.domain == resource.data.domain && request.resource.data.mode == resource.data.mode
+          && request.resource.data.tracking == resource.data.tracking && request.resource.data.trackingParameter == resource.data.trackingParameter
+          && request.resource.data.trackingCode == resource.data.trackingCode
+          && request.resource.data.commissionBps == resource.data.commissionBps && request.resource.data.agreementRef == resource.data.agreementRef))
+        && partnerStateConsistent(partnerId,request.resource.data);
+      allow delete: if false;
+      match /offers/{offerId} {
+        allow read: if isAdmin();
+        allow create,update: if isAdmin() && existsAfter(partnerAdminRecord(partnerId))
+          && validPartnerOffer(request.resource.data,getAfter(partnerAdminRecord(partnerId)).data)
+          && publishedOfferConsistent(partnerId,offerId,request.resource.data,getAfter(partnerAdminRecord(partnerId)).data);
+        allow delete: if false;
+      }
+      match /sales/{saleId} {
+        allow read: if isAdmin();
+        allow create: if isAdmin() && exists(partnerAdminRecord(partnerId)) && validPartnerSale(partnerId,saleId,request.resource.data);
+        allow update: if isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','settlementRef','updatedAt'])
+          && ((resource.data.status == 'earned' && request.resource.data.status in ['settled','reversed'])
+             || (resource.data.status == 'settled' && request.resource.data.status == 'reversed'))
+          && request.resource.data.settlementRef is string && request.resource.data.settlementRef.size() > 0
+          && request.resource.data.settlementRef.size() <= 300 && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+    }
+    // A seller's external order ID must be unique across its reviewed agreement profiles.
+    match /partnerSaleKeys/{domain}/orders/{saleId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.keys().hasOnly(['partnerId','createdAt'])
+        && request.resource.data.partnerId is string && request.resource.data.createdAt == request.time
+        && exists(partnerAdminRecord(request.resource.data.partnerId))
+        && get(partnerAdminRecord(request.resource.data.partnerId)).data.domain == domain
+        && !exists(partnerOrderSaleRecord(request.resource.data.partnerId,saleId))
+        && existsAfter(partnerOrderSaleRecord(request.resource.data.partnerId,saleId));
+      allow update,delete: if false;
+    }
+    match /partnerDirectory/{partnerId} {
+      allow get,list: if isAdmin() || resource.data.active == true;
+      allow create,update: if isAdmin() && existsAfter(partnerAdminRecord(partnerId))
+        && getAfter(partnerAdminRecord(partnerId)).data.state == 'active'
+        && approvedReferral(getAfter(partnerAdminRecord(partnerId)).data)
+        && validPartnerProjection(getAfter(partnerAdminRecord(partnerId)).data,request.resource.data);
+      allow delete: if isAdmin();
+      match /revisions/{revision}/offers/{offerId} {
+        allow get,list: if isAdmin() || (exists(partnerPublicRecord(partnerId))
+          && get(partnerPublicRecord(partnerId)).data.active == true
+          && get(partnerPublicRecord(partnerId)).data.revision == revision);
+        allow create,update: if isAdmin() && existsAfter(partnerAdminRecord(partnerId))
+          && existsAfter(partnerOfferRecord(partnerId,offerId))
+          && getAfter(partnerAdminRecord(partnerId)).data.state == 'active'
+          && getAfter(partnerAdminRecord(partnerId)).data.revision == revision
+          && getAfter(partnerOfferRecord(partnerId,offerId)).data.reviewed == true
+          && getAfter(partnerOfferRecord(partnerId,offerId)).data.publishedRevision == revision
+          && validPublicOffer(getAfter(partnerOfferRecord(partnerId,offerId)).data,request.resource.data,getAfter(partnerAdminRecord(partnerId)).data);
+        allow delete: if isAdmin();
+      }
+    }
+
     match /{document=**} { allow read, write: if false; }
   }
 }

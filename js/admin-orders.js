@@ -1,6 +1,7 @@
 import { protectAdminPage } from "./admin-auth.js";
 import { db,collection,getDocs,getDoc,doc,updateDoc,setDoc,query,orderBy,limit,serverTimestamp,runTransaction } from "./firebase-service.js";
 import { splitOrderItems, buildFreshHandoff } from "./fulfilment-policy.js";
+import {validateOrderReview} from "./checkout-policy.js";
 protectAdminPage();
 
 const ordersTable=document.getElementById("ordersTable");
@@ -26,6 +27,9 @@ async function loadOrders(){
   const snap=await getDocs(q);
   const rows=snap.docs.map(ds=>{
     const o=ds.data(),c=customer(o),orderId=ds.id;
+    const paymentGate=o.paymentReady===false&&o.orderStatus==="Pending"&&o.paymentStatus==="Unpaid"
+      ?`<br><button class="editBtn" onclick="acceptOrderForPayment('${orderId}')">Confirm availability & open payment</button>`
+      :o.paymentReady===true?'<br><small>Availability and handover accepted for payment</small>':"";
     const items=(o.items||[]).map(i=>`${esc(i.name||"Product")} x ${Number(i.quantity||0)}`).join("<br>");
     const stockAction=o.stockRestored
       ?'<br><span class="statusBadge">Stock restored</span>'
@@ -38,17 +42,35 @@ async function loadOrders(){
       <td><strong>${esc(orderId)}</strong><br><small>${esc(o.dispatchStatus||"")}</small></td>
       <td>${esc(c.name)}<br>${esc(c.phone)}</td>
       <td><strong>${money(o.total||0)}</strong></td>
-      <td><strong>${esc(o.paymentStatus||"Unpaid")}</strong><br><small>Release: ${esc(o.deliveryReleaseStatus||"Locked")}</small><br><a class="editBtn" href="payments.html">Payments</a></td>
+      <td><strong>${esc(o.paymentStatus||"Unpaid")}</strong><br><small>Release: ${esc(o.deliveryReleaseStatus||"Locked")}</small>${paymentGate}<br><a class="editBtn" href="payments.html">Payments</a></td>
       <td><select onchange="updateOrderStatus('${orderId}',this.value)">${statuses.map(x=>`<option ${o.orderStatus===x?'selected':''}>${x}</option>`).join("")}</select>
         ${stockAction}
         <br><button class="editBtn" onclick="openFulfilment('${orderId}')">Fulfilment</button><br><button class="editBtn" onclick="printInvoice('${orderId}')">Invoice</button>
       </td>
-      <td>${esc(c.fulfillment)}<br>${esc(c.address||c.deliveryZone)}</td>
+      <td>${esc(c.fulfillment)}<br>${esc(c.address||c.deliveryZone)}${o.orderNote?`<details><summary>Timing &amp; instructions</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(o.orderNote)}</p></details>`:""}</td>
       <td>${items}</td>
     </tr>`;
   });
   ordersTable.innerHTML=rows.join("")||'<tr><td colspan="7"><div class="emptyState">No orders yet.</div></td></tr>';
 }
+
+window.acceptOrderForPayment=async orderId=>{
+  if(!confirm("Confirm you have physically checked and allocated every item, agreed delivery or pickup timing and temperature-controlled arrangements if applicable, and accepted the exact total with this customer. This opens payment; it does not automatically reserve inventory or confirm a transfer."))return;
+  try{
+    const orderRef=doc(db,"orders",orderId),trackingRef=doc(db,"orderTracking",orderId);
+    await runTransaction(db,async tx=>{
+      const snap=await tx.get(orderRef);if(!snap.exists())throw new Error("Order not found.");
+      const order=snap.data();if(order.paymentReady!==false||order.orderStatus!=="Pending"||order.paymentStatus!=="Unpaid")throw new Error("This request is no longer eligible.");
+      await validateOrderReview(order,{
+        getProduct:async id=>{const s=await tx.get(doc(db,"products",id));return s.exists()?s.data():null},
+        getZone:async id=>{if(!id)return null;const s=await tx.get(doc(db,"delivery_zones",id));return s.exists()?s.data():null}
+      });
+      tx.update(orderRef,{paymentReady:true,fulfilmentAcceptedAt:serverTimestamp(),updatedAt:serverTimestamp()});
+      tx.set(trackingRef,{paymentReady:true,updatedAt:serverTimestamp()},{merge:true});
+    });
+    await loadOrders();alert("Payment is now open. Contact the customer using the agreed order channels.");
+  }catch(err){alert("Availability confirmation blocked: "+err.message)}
+};
 
 async function applyStockTransaction(orderId,mode){
   const orderRef=doc(db,"orders",orderId),trackingRef=doc(db,"orderTracking",orderId);
@@ -193,11 +215,6 @@ window.updateOrderStatus=async(id,val)=>{
     alert("Status change blocked: "+e.message);
     await loadOrders();
   }
-};
-
-window.updatePayment=async(id,val)=>{
-  await updateDoc(doc(db,"orders",id),{paymentStatus:val,updatedAt:serverTimestamp()});
-  await setDoc(doc(db,"orderTracking",id),{paymentStatus:val,updatedAt:serverTimestamp()},{merge:true});
 };
 
 window.printInvoice=async orderId=>{

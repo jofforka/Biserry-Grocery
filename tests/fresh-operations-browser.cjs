@@ -56,7 +56,9 @@ try{
  assert.equal(handoffs.length,1);assert.equal(handoffs[0].collection,"freshFulfilments");
  assert.equal(handoffs[0].data.status,"Availability requested");
  await page.goto(base+"/admin/catalogue-refresh.html");
+ await page.locator("#refreshListType").selectOption("complete");
  await page.locator("#refreshMarkup").fill("10");
+ await page.locator("#refreshSnapshotDate").fill(new Date().toISOString().slice(0,10));
  await page.locator("#refreshPaste").fill("name,wholesaleCost,quantity,sellingPrice\nMilo,500,12,\nPeak Milk,450,,550");
  await page.locator("#previewRefresh").click();
  await page.waitForFunction(()=>document.getElementById("refreshStatus").textContent.includes("2 products listed"));
