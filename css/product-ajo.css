@@ -12,3 +12,5 @@
 .foodAjoInfo{margin:22px 0}.foodAjoInfo summary,.foodAjoCard summary{cursor:pointer;font-weight:700;min-height:36px}.foodAjoHelp{font-size:.9rem}.foodAjo [hidden]{display:none!important}
 .foodAjoHome{display:flex;gap:13px;align-items:center;margin:15px auto;max-width:1220px;padding:15px 18px;background:#e6f2e4;border:1px solid #cee3cc;border-radius:16px;text-decoration:none;color:#123d24}.foodAjoHome i{font-style:normal;font-size:1.9rem}.foodAjoHome span{flex:1;display:grid;gap:3px}.foodAjoHome small{color:#365b42}.foodAjoHome b{font-size:1.1rem}.foodAjoHome strong{font-size:1.4rem}
 @media(max-width:380px){.foodAjoIntro{padding:14px;gap:10px}.foodAjoIcon{font-size:2rem}.foodAjoSteps strong{font-size:.8rem}}
+
+.foodAjoTotal{padding:10px 12px;background:#e6f3e4;border-radius:10px;font-weight:700;color:#173e29}.foodAjoHandover{font-size:.85rem;line-height:1.45;color:#36574a}.foodAjoInfo summary,.foodAjoCard summary{min-height:44px;display:list-item;align-content:center}

@@ -27,3 +27,13 @@ Customers use `food-savings.html`; admin uses `admin/food-savings.html`. This is
 
 ### Home service directory
 Home is navigation-first, with direct links for groceries, fresh/frozen (including the frozen filter), food savings, monthly/meal planning, market requests, bulk/business orders, saved lists, partner shops, delivery booking/tracking, order tracking, cart, account and support. It never loads the catalogue or duplicates Shop. Quick search sends users to the correct Shop collection; old `index.html?source=fresh` links preserve search defaults. Dispatch tracking has a booking reference form for customers who arrive without a stored booking. No changes to products, commercial data or payments.
+
+## Production handover and routine operations
+
+The public storefront and order-request flow are separate from confirmed inventory, money receipt, actual deliveries and approved partner sales. Use these launch checks before accepting real payment or promising delivery:
+
+- **Catalogue:** import actual current wholesale snapshots and approved markup separately for each collection; confirm products/pack sizes, cost, quantities and delivery or pickup arrangements. Keep the unconfirmed master catalogue inactive.
+- **Orders:** verify stock, price, substitutions and delivery/pickup before accepting an order. Confirm actual receipt against the order reference before marking payment verified; frozen delivery needs a verified temperature-controlled handoff.
+- **Product Ajo:** create each actual food package in commercially approved AjoOS; include exact basket quantities, dates, cap, all contribution fees, delivery/cancellation terms and responsible fulfiller. Link only the exact approved invitation under Food savings admin. The public card shows the total contribution amount including fees, not a promise of food receipt. Reconcile the physical handover separately. Do not accept real members or funds from a preview.
+- **Partners:** enable only agreed seller destinations and commission terms. Verify completed sale evidence before recording commission. Do not count clicks or unverified sales as income.
+- **Delivery and support:** test a real owner-approved order from request to payment reconciliation and delivery receipt, including unavailable items, cancellations/refunds and frozen handling. Verify admin access, support, privacy/retention terms and backup restore before wider commercial launch. Synthetic browser and emulator tests demonstrate the software paths, not real-world operational acceptance.
