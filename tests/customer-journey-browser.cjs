@@ -32,8 +32,15 @@ await page.goto(base+"/food-savings.html");await page.getByRole("heading",{name:
 assert.equal(await page.getByRole("link",{name:"Join this plan on AjoOS →"}).count(),1);
 assert.equal(await page.getByRole("link",{name:"Join this plan on AjoOS →"}).getAttribute("href"),"https://ajoos-production.jayofforka.workers.dev/p/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
 assert.ok(await page.getByText("Full · awaiting approvals").isVisible());
+assert.equal(await page.getByRole("link",{name:"Manage my Ajo →"}).getAttribute("href"),"https://ajoos-production.jayofforka.workers.dev/pilot/member");
 assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("biserryCart")||"[]").length),0);
 
+await page.goto(base+"/index.html");
+await page.locator("[data-service=ajo]").click();await page.waitForURL(/food-savings\.html/);assert.ok(await page.locator("#customerBack").isVisible());await page.locator("#customerBack").click();await page.waitForURL(/index\.html/);
+await page.locator("[data-service=market]").click();await page.waitForURL(/farmers-market\.html#request/);await page.waitForFunction(()=>document.getElementById("customerBack")?.getAttribute("href")==="index.html");assert.equal(await page.locator("#customerBack").getAttribute("href"),"index.html");await page.locator("#customerBack").click();await page.waitForURL(/index\.html/);
+await page.locator("[data-service=track-delivery]").click();await page.waitForURL(/dispatch-track\.html/);
+await page.locator("#trackReference").fill("fixture-booking");await page.getByRole("button",{name:"Track delivery"}).click();await page.waitForURL(/booking=fixture-booking/);
+assert.equal(await page.locator("#trackReference").inputValue(),"fixture-booking");
 await page.goto(base+"/shop.html?source=fresh&category=meat&q=chicken");
 await page.locator("[data-product-id=p1]").waitFor();await page.locator("[data-product-id=p1] select").selectOption("two");await page.locator("[data-product-id=p1]").getByRole("button",{name:"Add to list",exact:true}).click();
 assert.equal(await page.locator("[data-product-id=p1]").getByRole("button",{name:"View my list"}).count(),1);

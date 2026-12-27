@@ -83,7 +83,7 @@ test("mixed order isolates fresh rows and public checkout strips supplier identi
 test("public collection pages never advertise wholesalers or partners by name",()=>{
  for(const f of ["index.html","shop.html"]){
   const html=fs.readFileSync(path.join(root,f),"utf8");
-  assert.match(html,/data-source="groceries"/);assert.match(html,/data-source="fresh"/);
+  if(f==="shop.html"){assert.match(html,/data-source="groceries"/);assert.match(html,/data-source="fresh"/)}else{assert.match(html,/data-service="groceries" href="shop\.html\?source=groceries"/);assert.match(html,/data-service="fresh" href="shop\.html\?source=fresh"/)}
   assert.doesNotMatch(html,/Wholesale Products|Partner wholesale/i);
  }
  const rules=fs.readFileSync(path.join(root,"firestore.rules.v11.1-stability"),"utf8");

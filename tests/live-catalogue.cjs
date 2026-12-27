@@ -21,7 +21,7 @@ async function readActiveCatalogue(){
  const active=await readActiveCatalogue();
  const browser=await chromium.launch({headless:true});const page=await browser.newPage({serviceWorkers:'block'});const report=[];fs.mkdirSync('live-check',{recursive:true});
  try{
-  for(const file of ['shop.html','index.html']){
+  for(const file of ['shop.html']){
    await page.setViewportSize({width:1366,height:1000});
    await page.goto('https://biserrygrocery.com/'+file,{waitUntil:'domcontentloaded',timeout:60000});
    await page.waitForSelector('.productGrid .productImageButton',{timeout:60000});
@@ -31,6 +31,15 @@ async function readActiveCatalogue(){
     assert.equal(result.columns,columns);assert.equal(result.imageHeight,width===390?104:170);assert.equal(result.overflow,false);assert.ok(result.cardCount>0);assert.ok(await page.locator(file==='shop.html'?'#searchInput':'#homeSearchInput').isVisible());report.push({file,width,...result});
     if(width===1366){await page.locator('.productGrid').screenshot({path:`live-check/${file}.png`});}
    }
+  }
+  for(const width of [320,390,768,1366]){
+   await page.setViewportSize({width,height:844});
+   await page.goto('https://biserrygrocery.com/',{waitUntil:'domcontentloaded',timeout:60000});
+   await page.waitForSelector('main [data-service=groceries]');
+   assert.equal(await page.locator('.productGrid').count(),0);
+   assert.equal(await page.locator('main [data-service]').count(),18);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+   if(width===390)await page.screenshot({path:'live-check/home-service-hub.png'});
   }
   for(const source of ['groceries','fresh']){
    await page.setViewportSize({width:390,height:844});

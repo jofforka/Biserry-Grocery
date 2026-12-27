@@ -43,9 +43,10 @@ test('customer asset and script cache version correctly rotate',()=>{
  const store=fs.readFileSync(path.join(root,'js','store.js'),'utf8');
  assert.match(store,/assets\/fresh-food\//);
  assert.match(fs.readFileSync(path.join(root,'farmers-market.html'),'utf8'),/js\/market-concierge\.js\?v=20261227/);
- for(const page of ['index.html','shop.html','cart.html']){
+ for(const page of ['shop.html','cart.html']){
   assert.match(fs.readFileSync(path.join(root,page),'utf8'),/js\/store\.js\?v=20261227-(?:collections-v2|premium-market|connected)/,page);
  }
+ assert.match(fs.readFileSync(path.join(root,'index.html'),'utf8'),/js\/home-services\.js\?v=1/);
  assert.match(fs.readFileSync(path.join(root,"checkout.html"),"utf8"),/js\/checkout\.js\?v=20261227-(?:checkout-v2|connected)/);
  assert.match(fs.readFileSync(path.join(root,"js","checkout.js"),"utf8"),/from "\.\/store\.js"/);
  assert.doesNotMatch(fs.readFileSync(path.join(root,"checkout.html"),"utf8"),/src="js\/store\.js/);
