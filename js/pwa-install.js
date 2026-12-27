@@ -1,64 +1,12 @@
-/* Biserry PWA Install Prompt */
-let deferredInstallPrompt = null;
-
-const installBox = document.createElement("div");
-installBox.className = "installPrompt";
-installBox.innerHTML = `
-  <div>
-    <strong>Install Biserry Groceries</strong>
-    <p>Shop faster from your phone like a real app.</p>
-  </div>
-  <button id="installAppBtn" type="button">Install</button>
-  <button id="dismissInstallBtn" type="button" aria-label="Dismiss">×</button>
-`;
-
-function shouldShowInstallPrompt() {
-  const dismissed = localStorage.getItem("biserryInstallDismissed");
-  const isStandalone =
-    window.matchMedia("(display-mode: standalone)").matches ||
-    window.navigator.standalone === true;
-
-  return !dismissed && !isStandalone;
-}
-
-function showInstallPrompt() {
-  if (!shouldShowInstallPrompt()) return;
-  if (!document.body.contains(installBox)) document.body.appendChild(installBox);
-  setTimeout(() => installBox.classList.add("show"), 500);
-}
-
-window.addEventListener("beforeinstallprompt", event => {
-  event.preventDefault();
-  deferredInstallPrompt = event;
-  showInstallPrompt();
+/* Installing is optional. Do not interrupt shopping with an unsolicited pop-up. */
+let deferredInstallPrompt=null;
+const installAction=document.getElementById("biserryInstallHelpBtn");
+const help=document.getElementById("biserryInstallStatus");
+const installed=()=>window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;});
+window.addEventListener("appinstalled",()=>{if(help)help.textContent="Biserry has been added to your phone.";if(installAction)installAction.disabled=true;});
+if(installAction)installAction.addEventListener("click",async()=>{
+ if(installed()){help.textContent="Biserry is already installed.";return;}
+ if(!deferredInstallPrompt){help.textContent="On iPhone: open Biserry in Safari, tap Share, then Add to Home Screen. On Android: open the browser menu and choose Install app or Add to Home screen.";return;}
+ const prompt=deferredInstallPrompt;deferredInstallPrompt=null;try{await prompt.prompt();const result=await prompt.userChoice;help.textContent=result.outcome==="accepted"?"Installation requested.":"You can keep shopping without installing.";}catch{help.textContent="Use your browser menu to add Biserry to your home screen.";}
 });
-
-window.addEventListener("appinstalled", () => {
-  localStorage.setItem("biserryInstallDismissed", "yes");
-  installBox.remove();
-});
-
-document.addEventListener("click", async event => {
-  if (event.target?.id === "dismissInstallBtn") {
-    localStorage.setItem("biserryInstallDismissed", "yes");
-    installBox.remove();
-  }
-
-  if (event.target?.id === "installAppBtn") {
-    if (!deferredInstallPrompt) {
-      alert("On iPhone: tap Share, then Add to Home Screen. On Android: open browser menu and tap Install App.");
-      return;
-    }
-
-    deferredInstallPrompt.prompt();
-    await deferredInstallPrompt.userChoice;
-    deferredInstallPrompt = null;
-    installBox.remove();
-  }
-});
-
-setTimeout(() => {
-  if (!deferredInstallPrompt && shouldShowInstallPrompt()) {
-    showInstallPrompt();
-  }
-}, 2500);
