@@ -1,4 +1,4 @@
-import {productAvailability,lagosDate} from "./catalogue-sections.js";
+import {productAvailability,shoppingAvailability,canRequestOrder,lagosDate} from "./catalogue-sections.js";
 /** Customer requests, not guarantees; only explicit catalogue and zone metadata counts. */
 export const TIME_WINDOWS = Object.freeze({
   anytime: "Any time", morning: "Morning", afternoon: "Afternoon", evening: "Evening"
@@ -60,7 +60,7 @@ export function validateLine(product,item,previousQuantity=0,reviewed=true) {
   const variant=item.variantId?(product.variants||[]).find(v=>String(v.id)===String(item.variantId)&&v.isActive!==false):null;
   if ((item.variantId&&!variant)||(!item.variantId&&product.hasVariants)) throw new Error("The product option has changed. Remove it and choose a current size.");
   const current=variant||product;
-  if (requiresEnquiry(product,current) || (reviewed&&productAvailability(product,variant).kind!=="confirmed")) throw new Error("This item requires availability or preorder confirmation. Remove it and contact Biserry before making payment.");
+  if (requiresEnquiry(product,current) || (reviewed==="request"&&!canRequestOrder(shoppingAvailability(product,variant))) || (reviewed===true&&productAvailability(product,variant).kind!=="confirmed")) throw new Error("This item requires availability or preorder confirmation. Remove it and contact Biserry before making payment.");
   const quantity=Number(item.quantity),price=Number(current.price),stock=Number(current.stock);
   if (!Number.isInteger(quantity)||quantity<1||!Number.isFinite(price)||price<=1||price!==Number(item.price)||!Number.isFinite(stock)||stock<quantity+previousQuantity) throw new Error("This product has a new price or availability. Remove it and select it again.");
   return {quantity,price,coldChainRequired:needsColdChain(product,current)};

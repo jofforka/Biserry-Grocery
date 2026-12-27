@@ -1,3 +1,4 @@
+import {readRequestList,markRequestsSent} from "./list-requests.js";
 import {auth,authReady,onAuthStateChanged,db,collection,query,where,limit,getDocs,doc,getDoc,addDoc,updateDoc,serverTimestamp} from "./firebase-service.js";
 import {BUSINESS} from "./firebase-config.js";
 import {validateConciergeLines,money,quoteIsOpen} from "./retention-policy.js";
@@ -20,7 +21,9 @@ function row(data={}){
   const remove=button("×",()=>{line.remove();if(!box.children.length)row()});remove.setAttribute("aria-label","Remove requested item");
   line.append(remove);box.append(line);
 }
-const requestedItem=new URLSearchParams(location.search).get("item");row(requestedItem?{name:requestedItem.slice(0,120)}:{});el("addRequestLine").addEventListener("click",()=>row());
+const requestParams=new URLSearchParams(location.search),requestedItem=requestParams.get("item"),fromList=requestParams.get("from")==="list";
+const draftRows=fromList?readRequestList():[];
+if(draftRows.length)draftRows.forEach(row);else row(requestedItem?{name:requestedItem.slice(0,120)}:{});el("addRequestLine").addEventListener("click",()=>row());
 const getLines=()=>validateConciergeLines([...el("requestLines").children].map(line=>({name:line.querySelector(".lineName input").value,quantity:line.querySelector(".lineQty input").value,unit:line.querySelector(".lineUnit input").value})));
 function signedInPrompt(){
   el("conciergeAccount").textContent=account?"Signed-in request: you'll be able to review your own quotes here.":"Guest request: keep your reference and confirm your quote directly with Biserry. Sign in first for online quote review.";
@@ -34,7 +37,10 @@ el("marketRequest").addEventListener("submit",async e=>{
     if(name.length<2||phone.replace(/\D/g,"").length<7||!address)throw new Error("Enter a valid name, phone number and delivery address (or select pickup).");
     const data={customerName:name,customerPhone:phone,deliveryAddress:address,shoppingList:items.map(i=>i.quantity+" "+i.unit+" — "+i.name).join("\n"),budgetRange:el("fmBudget").value.trim(),preferredDeliveryDate:el("fmDate").value,notes:el("fmNotes").value.trim(),status:"New",createdAt:serverTimestamp(),customerUid:auth.currentUser?.uid||null,requestKind:el("requestKind").value,requestLines:items,fulfillment,frequency:el("fmFrequency").value,organisation:el("fmOrganisation").value.trim(),version:2};
     const ref=await addDoc(collection(db,"farmers_market_requests"),data);
-    el("fmResult").textContent="Request saved. Reference: "+ref.id+". This is not an order or payment confirmation.";
+    el("fmResult").textContent="Request saved. Reference: "+ref.id+". No payment has been taken.";
+    if(fromList)markRequestsSent(items);
+    try{sessionStorage.setItem("biserryLastQuoteReference",ref.id)}catch{};const lastQuote=el("guestQuoteReference");if(lastQuote){lastQuote.hidden=false;lastQuote.textContent="Your last request reference: "+ref.id+". Keep this reference to ask Biserry for an update.";}
+    const next=document.createElement("a");next.href="farmers-market.html#my-quotes";next.className="retentionButton secondary";next.textContent="View my price requests";el("fmResult").append(document.createElement("br"),next);
     const msg=encodeURIComponent("Hello Biserry, I submitted a market quote request. Reference: "+ref.id);
     el("fmPrimaryWhatsApp").href="https://wa.me/"+BUSINESS.whatsapp+"?text="+msg;
     el("fmWhatsAppActions").hidden=false;el("marketRequest").reset();el("requestLines").replaceChildren();row();requestKind();applyFulfillment();
@@ -89,3 +95,12 @@ async function loadQuotes(){
 }
 el("refreshQuotes").addEventListener("click",loadQuotes);
 onAuthStateChanged(auth,u=>{account=u;signedInPrompt();loadQuotes()});
+
+const receipt=el("guestQuoteReference");if(receipt){try{const ref=sessionStorage.getItem("biserryLastQuoteReference");if(ref&&/^[A-Za-z0-9_-]{1,128}$/.test(ref)){receipt.hidden=false;receipt.textContent="Your last request reference: "+ref+". Keep this reference and ask Biserry for an update, or sign in for your own account requests."}}catch{}}
+
+function quoteMode(){
+ const mode=location.hash==="#my-quotes"?"my-quotes":"request";
+ for(const n of document.querySelectorAll("[data-quote-panel]"))n.hidden=n.dataset.quotePanel!==mode;
+ for(const a of document.querySelectorAll("[data-quote-mode]")){const active=a.dataset.quoteMode===mode;a.classList.toggle("current",active);if(active)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");}
+}
+quoteMode();window.addEventListener("hashchange",quoteMode);

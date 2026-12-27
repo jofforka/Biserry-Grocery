@@ -5,23 +5,16 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="assets/logo.png">
 <link rel="stylesheet" href="css/premium-v7.css?v=7.3"><link rel="stylesheet" href="css/checkout-v2.css?v=20261227">
-</head><body><header class="topbar">
-  <div class="brand">
-    <img src="assets/logo.png" class="logo-img" alt="Biserry Groceries">
-    <div><h1>Biserry Groceries</h1><p>Fresh foodstuff • Delivery & Pickup Available</p></div>
-  </div>
-  <button class="mobileMenuBtn" id="mobileMenuBtn" type="button" aria-label="Open navigation menu" aria-expanded="false">☰</button>
-  <nav id="mainNav">
-    <a href="index.html">Home</a>
-    <a href="shop.html">Shop</a>
-    <a href="farmers-market.html">Farmers Market</a>
-    <a href="cart.html" class="cartNavLink">Cart <span id="navCartCount" class="cartBadge">0</span></a>
-    <a href="checkout.html">Checkout</a>
-    
-    <a href="track-order.html">Track Order</a><a class="btn small" href="https://wa.me/2348100584211" target="_blank" rel="noopener noreferrer">WhatsApp</a>
-  </nav>
-</header><main class="checkoutPage">
-<section class="checkoutHeading"><span class="sectionLabel">Secure checkout</span><h2>Let’s get your shopping home.</h2><p>Review the items, request your preferred time, and place your order. Availability, timing and handover are confirmed by Biserry.</p></section>
+<link rel="stylesheet" href="css/customer-journey.css?v=20261227-journey"></head><body data-customer-page="checkout.html"><!-- CUSTOMER-SHELL:START -->
+<a class="journeySkip" href="#customerContent">Skip to main content</a>
+<header class="topbar customerShell">
+  <a class="customerBrand" href="index.html" aria-label="Biserry Groceries home"><img class="logo-img" src="assets/logo.png" alt="" width="42" height="42"><span><strong>Biserry</strong><small>Groceries</small></span></a>
+  <nav class="customerDesktopNav" aria-label="Main shopping navigation"><a href="index.html"><span>Home</span></a><a href="shop.html"><span>Shop</span></a><a href="shopping-planner.html#requests"><span>My list</span><span class="journeyBadge" data-list-count hidden>0</span></a><a href="cart.html" aria-current="page" class="current"><span>Cart</span><span class="journeyBadge" id="navCartCount">0</span></a><a href="track-order.html"><span>Orders</span></a></nav>
+  <div class="customerHeaderActions"><a class="customerCartLink" href="cart.html" aria-label="Open cart"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h2.5l2 11h12l2-8H6"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="18" cy="19.5" r="1.5"/></svg><span class="journeyBadge" id="headerCartCount">0</span></a><button class="mobileMenuBtn customerMenuBtn" id="mobileMenuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span></button></div>
+  <nav id="mainNav" class="customerMenu" aria-label="Shopping and services"><div class="customerMenuMain"><a href="index.html"><span>Home</span></a><a href="shop.html"><span>Shop</span></a><a href="shopping-planner.html#requests"><span>My list</span></a><a href="cart.html" aria-current="page" class="current"><span>Cart</span></a><a href="track-order.html"><span>Orders</span></a></div><p class="journeyMenuCaption">More ways to shop</p><a href="account.html">My account</a><a href="farmers-market.html#my-quotes">My price requests</a><a href="shopping-planner.html#meals">Shop by meal</a><a href="shopping-planner.html#business">Bulk & business orders</a><a href="partners.html">Partner shops</a><a href="dispatch.html">Delivery service</a><a href="shopping-help.html">Help</a></nav>
+</header><div class="customerLocation"><a id="customerBack" class="customerBack" href="cart.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5-7 7 7 7M7 12h13"/></svg><span data-back-label>Back to Cart</span></a><span class="customerPageName">Send your order</span></div><div class="customerProgress" aria-label="Shopping steps"><span><b>1</b> Cart</span><span class="current" aria-current="step"><b>2</b> Send order</span><span><b>3</b> Track & pay</span></div>
+<!-- CUSTOMER-SHELL:END --><main class="checkoutPage" id="customerContent" tabindex="-1">
+<section class="checkoutHeading"><span class="sectionLabel">Secure checkout</span><h2>Let’s get your shopping home.</h2><p>Review your items and send your order. Biserry checks the exact price, stock and delivery before you pay.</p></section>
 <section class="checkout"><div class="checkoutGrid">
 <form id="checkoutForm" class="checkoutForm">
 <fieldset><legend><span>1</span> Contact details</legend>
@@ -51,17 +44,12 @@
   <div id="miniCartItems" class="miniCartItems"></div>
   <div class="miniCartFooter"><div class="summaryLine"><span>Total</span><strong id="miniCartTotal">₦0</strong></div><a href="cart.html" class="btn">Review Cart</a></div>
 </aside>
-<nav class="bottomNav">
-  <a href="index.html">🏠<span>Home</span></a>
-  <a href="shop.html">🔍<span>Shop</span></a>
-  <button id="bottomCartBtn" type="button">🛒<span>Cart</span><b id="bottomCartCount">0</b></button>
-  <a href="farmers-market.html">🌾<span>Market</span></a>
-  <a href="dispatch.html">🚚<span>Dispatch</span></a>
-</nav><footer>
-  <p><strong>Biserry Groceries</strong> — Amac Market, Abuja</p>
-  <p>Phone/WhatsApp: +234 810 058 4211 • Instagram: @biserry_groceries</p>
-  <p>Prices and availability may be confirmed before delivery.</p>
-</footer><script type="module" src="js/checkout.js?v=20261227-checkout-v2"></script><script>
+<!-- CUSTOMER-FOOT:START -->
+<nav class="customerBottomNav" aria-label="Quick shopping navigation"><a href="index.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10H15v-6H9v6H3z"/></svg><span>Home</span></a><a href="shop.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16l-1 13H5zM8 8V6a4 4 0 0 1 8 0v2"/></svg><span>Shop</span></a><a href="shopping-planner.html#requests"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/></svg><span>My list</span><span class="journeyBadge" data-list-count hidden>0</span></a><a href="cart.html" aria-current="page" class="current"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h2.5l2 11h12l2-8H6"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="18" cy="19.5" r="1.5"/></svg><span>Cart</span><span class="journeyBadge" id="bottomCartCount">0</span></a><a href="track-order.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4zM7 8h10M7 12h10M7 16h5"/><path d="m18 4 2 2"/></svg><span>Orders</span></a></nav>
+<footer class="customerFooter"><strong>Biserry Groceries</strong><p>Amac Market, Abuja · Delivery &amp; pickup</p><p class="journeyContact">Support: +234 810 058 4211 · Orders: +234 811 810 3510</p><div><a href="shopping-help.html">Shopping help</a><a href="farmers-market.html#my-quotes">My price requests</a><a href="https://wa.me/2348100584211" target="_blank" rel="noopener noreferrer">WhatsApp support</a></div><small>Prices and availability are confirmed before payment. External partner sellers have separate checkout.</small></footer>
+<!-- CUSTOMER-FOOT:END -->
+<script type="module" src="js/customer-shell.js?v=20261227-journey"></script>
+<script type="module" src="js/checkout.js?v=20261227-connected"></script><script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("service-worker.js").catch(console.warn);

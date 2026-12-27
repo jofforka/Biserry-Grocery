@@ -3,7 +3,7 @@ import {
   sendEmailVerification, sendPasswordResetEmail, signOut, onAuthStateChanged,
   collection, getDocs, query, where, limit, doc, getDoc, setDoc, serverTimestamp
 } from "./firebase-service.js";
-import { productSection, productAvailability } from "./catalogue-sections.js";
+import { productSection, shoppingAvailability, canRequestOrder } from "./catalogue-sections.js";
 import { mergeCart, itemKey } from "./retention-policy.js";
 
 const authCard=document.getElementById("accountAuthCard"),profile=document.getElementById("accountProfile"),loginForm=document.getElementById("customerLoginForm"),registerForm=document.getElementById("customerRegisterForm"),ordersEl=document.getElementById("customerOrders"),listsEl=document.getElementById("customerShoppingLists");
@@ -147,7 +147,7 @@ async function rebuildCartFromItems(items=[]){
     const requested=Math.max(1,Number(old.quantity||1)),already=existingQuantities.get(itemKey(productId,old.variantId))||0;
     if(old.variantId){
       const v=(p.variants||[]).find(x=>String(x.id)===String(old.variantId)&&x.isActive!==false);
-      if(!v||productAvailability(p,v).kind!=="confirmed"||Number(v.price||0)<=1||Number(v.stock||0)<=0){skipped++;continue;}
+      if(!v||!canRequestOrder(shoppingAvailability(p,v))||Number(v.price||0)<=1||Number(v.stock||0)<=0){skipped++;continue;}
       const qty=Math.min(requested,Math.max(0,Number(v.stock||0)-already));if(qty<requested)adjusted++;if(qty<=0)continue;
       cart.push({
         cartId:`${productId}__${v.id}`,productId,variantId:v.id,
@@ -155,7 +155,7 @@ async function rebuildCartFromItems(items=[]){
         price:Number(v.price),stock:Number(v.stock||0),imageUrl:v.imageUrl||p.imageUrl||"assets/logo.png",quantity:qty,collection:productSection(p)
       });
     }else{
-      if(p.hasVariants||productAvailability(p,null).kind!=="confirmed"||Number(p.price||0)<=1||Number(p.stock||0)<=0){skipped++;continue;}
+      if(p.hasVariants||!canRequestOrder(shoppingAvailability(p,null))||Number(p.price||0)<=1||Number(p.stock||0)<=0){skipped++;continue;}
       const qty=Math.min(requested,Math.max(0,Number(p.stock||0)-already));if(qty<requested)adjusted++;if(qty<=0)continue;
       cart.push({
         cartId:productId,productId,variantId:null,name:p.name||old.name||"Product",
@@ -163,7 +163,7 @@ async function rebuildCartFromItems(items=[]){
       });
     }
   }
-  if(cart.length)localStorage.setItem("biserryCart",JSON.stringify(mergeCart(existing,cart)));
+  if(cart.length){localStorage.setItem("biserryCart",JSON.stringify(mergeCart(existing,cart)));window.dispatchEvent(new Event("biserry-cart-changed"));}
   return {cart,skipped,adjusted};
 }
 function cartRefreshMessage(result){

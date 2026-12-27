@@ -115,3 +115,17 @@ export function comparisonUnitPrice(price,pack) {
   const metric=unit==="g"||unit==="ml"?amount/1000:amount;
   return {amount:Number(price)/metric,unit:["g","kg"].includes(unit)?"kg":"L"};
 }
+
+/** Normal browsing can stage an order request from a previously listed pack.
+ * This is intentionally separate from productAvailability, which remains
+ * strict for staff approval and payment. No legacy stock is marked confirmed. */
+export function shoppingAvailability(product,variant,at=new Date()){
+  const state=productAvailability(product,variant,at),line=variant||product||{};
+  const legacy=!(typeof product?.catalogueRevision==="string"&&product.catalogueRevision.trim());
+  const mode=String(line.availabilityMode||product?.availabilityMode||"").toLowerCase();
+  const ordinary=legacy&&product?.isActive===true&&line.isActive!==false&&(!product.hasVariants||Boolean(variant))&&
+    ["","confirmed"].includes(mode)&&product.preorder!==true&&line.preorder!==true&&
+    state.kind==="enquiry"&&!stockValidityExpired(product,at)&&Number.isFinite(state.stock)&&state.stock>0&&Number.isFinite(state.price)&&state.price>1;
+  return ordinary?{...state,kind:"request",label:"Price & stock checked before payment"}:state;
+}
+export const canRequestOrder=availability=>["confirmed","request"].includes(availability?.kind);

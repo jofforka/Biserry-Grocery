@@ -1,7 +1,7 @@
 const mobileMenuBtn = document.getElementById("mobileMenuBtn");
 const mainNav = document.getElementById("mainNav");
 
-if (mobileMenuBtn && mainNav) {
+if (mobileMenuBtn && mainNav && !document.body.dataset.customerPage) {
   mobileMenuBtn.addEventListener("click", () => {
     mainNav.classList.toggle("open");
 

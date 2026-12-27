@@ -54,3 +54,14 @@ test('legacy product photo fallback is exact SKU/name matched, never guessed for
  assert.equal(verifiedLegacyProductPhoto({name:'Turkey',sku:'BIS-CHICKEN-CUT-BROILER-2026'}),'');
  assert.equal(verifiedLegacyProductPhoto({name:'New Food',sku:'BIS-NEW-FOOD-2026'}),'');
 });
+test("ordinary legacy listing can enter an unpaid order request, never marked approved stock",async()=>{
+ const {shoppingAvailability,productAvailability,canRequestOrder}=await tools;
+ const p={isActive:true,name:"Milk",stock:4,price:550};
+ assert.equal(productAvailability(p,null).kind,"enquiry");
+ assert.equal(shoppingAvailability(p,null).kind,"request");
+ assert.equal(canRequestOrder(shoppingAvailability(p,null)),true);
+ assert.equal(canRequestOrder(shoppingAvailability({...p,availabilityMode:"enquiry"},null)),false);
+ assert.equal(canRequestOrder(shoppingAvailability({...p,name:"Milk preorder"},null)),false);
+ assert.equal(canRequestOrder(shoppingAvailability({...p,stockValidUntil:"2000-01-01"},null)),false);
+ assert.equal(canRequestOrder(shoppingAvailability({...p,stock:0},null)),false);
+});

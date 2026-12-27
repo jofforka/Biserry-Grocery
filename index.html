@@ -15,26 +15,17 @@
 <meta property="og:image" content="https://biserrygrocery.com/assets/hero-banner.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="css/collections.css?v=20261227-premium-market">
-</head>
-<body class="biserry-market">
-<header class="topbar">
-  <div class="brand">
-    <img src="assets/logo.png" class="logo-img" alt="" width="48" height="48">
-    <div><h1>Biserry Groceries</h1><p>Abuja • Delivery & pickup</p></div>
-  </div>
-  <button class="mobileMenuBtn" id="mobileMenuBtn" type="button" aria-label="Open navigation menu" aria-expanded="false">☰</button>
-  <nav id="mainNav">
-    <a href="index.html">Home</a>
-    <a href="shop.html">Shop</a>
-    <a href="farmers-market.html">Market list</a>
-    <a href="shopping-planner.html">Plan &amp; save</a>
-    <a href="partners.html">Partners</a>
-    <a href="cart.html" class="cartNavLink">Cart <span id="navCartCount" class="cartBadge">0</span></a>
+<link rel="stylesheet" href="css/customer-journey.css?v=20261227-journey"></head>
+<body class="biserry-market" data-customer-page="index.html"><!-- CUSTOMER-SHELL:START -->
+<a class="journeySkip" href="#main">Skip to main content</a>
+<header class="topbar customerShell">
+  <a class="customerBrand" href="index.html" aria-label="Biserry Groceries home"><img class="logo-img" src="assets/logo.png" alt="" width="42" height="42"><span><strong>Biserry</strong><small>Groceries</small></span></a>
+  <nav class="customerDesktopNav" aria-label="Main shopping navigation"><a href="index.html" aria-current="page" class="current"><span>Home</span></a><a href="shop.html"><span>Shop</span></a><a href="shopping-planner.html#requests"><span>My list</span><span class="journeyBadge" data-list-count hidden>0</span></a><a href="cart.html"><span>Cart</span><span class="journeyBadge" id="navCartCount">0</span></a><a href="track-order.html"><span>Orders</span></a></nav>
+  <div class="customerHeaderActions"><a class="customerCartLink" href="cart.html" aria-label="Open cart"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h2.5l2 11h12l2-8H6"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="18" cy="19.5" r="1.5"/></svg><span class="journeyBadge" id="headerCartCount">0</span></a><button class="mobileMenuBtn customerMenuBtn" id="mobileMenuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span></button></div>
+  <nav id="mainNav" class="customerMenu" aria-label="Shopping and services"><div class="customerMenuMain"><a href="index.html" aria-current="page" class="current"><span>Home</span></a><a href="shop.html"><span>Shop</span></a><a href="shopping-planner.html#requests"><span>My list</span></a><a href="cart.html"><span>Cart</span></a><a href="track-order.html"><span>Orders</span></a></div><p class="journeyMenuCaption">More ways to shop</p><a href="account.html">My account</a><a href="farmers-market.html#my-quotes">My price requests</a><a href="shopping-planner.html#meals">Shop by meal</a><a href="shopping-planner.html#business">Bulk & business orders</a><a href="partners.html">Partner shops</a><a href="dispatch.html">Delivery service</a><a href="shopping-help.html">Help</a></nav>
+</header><aside class="customerListStrip" id="customerListStrip" hidden><span><strong data-request-count>0</strong> item(s) waiting for a price</span><a href="shopping-planner.html#requests">Open my list →</a></aside>
+<!-- CUSTOMER-SHELL:END -->
 
-
-    <a href="track-order.html">Track Order</a><a href="account.html">My Biserry</a><a class="btn small" href="https://wa.me/2348100584211" target="_blank" rel="noopener noreferrer">WhatsApp</a>
-  </nav>
-</header>
 <main id="main">
 <section class="featuredSection homeCollections collectionShop" aria-labelledby="homeTitle">
   <div class="collectionHeading"><div><span class="sectionLabel">Your neighbourhood supermarket</span><h2 id="homeTitle">Your essentials, one basket.</h2></div><a class="collectionCartLink" href="cart.html">View cart →</a></div>
@@ -55,7 +46,7 @@
     <a class="departmentTile" href="shop.html?source=groceries&amp;category=household"><span aria-hidden="true">⌂</span>Household</a>
   </nav>
   <div class="collectionListHeading"><h2 id="catalogueTitle">Groceries &amp; Provisions</h2><p id="catalogueIntro">Everyday provisions, pantry staples, drinks and household essentials.</p></div>
-  <div id="featuredGrid" class="productGrid compactGrid" aria-live="polite"><div class="skeletonCard"></div><div class="skeletonCard"></div><div class="skeletonCard"></div></div>
+  <p class="shoppingGuide" id="shoppingGuide" role="status">Buy available items using Add to cart. Ask for prices only when an item needs confirmation.</p><div id="featuredGrid" class="productGrid compactGrid" aria-live="polite"><div class="skeletonCard"></div><div class="skeletonCard"></div><div class="skeletonCard"></div></div>
   <div class="viewMoreProducts"><a href="shop.html?source=groceries" class="btn" id="viewCollectionLink">Explore all groceries</a></div>
 </section>
 <section class="marketWays" aria-labelledby="marketWaysTitle"><div><span class="sectionLabel">Shop smarter with Biserry</span><h2 id="marketWaysTitle">Make every basket count.</h2><p>Plan what you need, save your regular items, or request a bigger order.</p></div><div class="marketWaysGrid"><a href="shopping-planner.html#basket"><span aria-hidden="true">▤</span><strong>Monthly basket</strong><small>Build a list around your budget.</small></a><a href="shopping-planner.html#meals"><span aria-hidden="true">◉</span><strong>Shop by meal</strong><small>Find ingredients for your next dish.</small></a><a href="shopping-planner.html#bulk"><span aria-hidden="true">▦</span><strong>Bulk &amp; share</strong><small>Request larger quantities together.</small></a><a href="shopping-planner.html#business"><span aria-hidden="true">▣</span><strong>Biserry Business</strong><small>Request recurring supply quotes.</small></a></div></section>
@@ -72,20 +63,14 @@
   <div id="miniCartItems" class="miniCartItems"></div>
   <div class="miniCartFooter"><div class="summaryLine"><span>Total</span><strong id="miniCartTotal">₦0</strong></div><a href="cart.html" class="btn">Review Cart</a></div>
 </aside>
-<nav class="bottomNav" aria-label="Quick navigation">
-  <a href="index.html"><svg class="marketNavIcon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/></svg><span>Home</span></a>
-  <a href="shop.html"><svg class="marketNavIcon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Shop</span></a>
-  <button id="bottomCartBtn" type="button"><svg class="marketNavIcon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2 11h12l2-8H6"/><circle cx="9" cy="19" r="1.5"/><circle cx="18" cy="19" r="1.5"/></svg><span>Cart</span><b id="bottomCartCount">0</b></button>
-  <a href="farmers-market.html"><svg class="marketNavIcon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V8m6 13V3m6 18V8M6 11C2 11 2 7 2 6c4 0 4 3 4 5m6 0c5 0 5-4 5-5-4 0-5 2-5 5m6 4c4 0 4-3 4-5-4 0-4 3-4 5"/></svg><span>Market</span></a>
-  <a href="account.html"><svg class="marketNavIcon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-2.5a7.5 7.5 0 0 1 15 0V21"/></svg><span>Account</span></a>
-</nav>
-<footer>
-  <p class="marketFooterLinks"><a href="shopping-planner.html">Plan &amp; save</a> · <a href="farmers-market.html">Market concierge</a> · <a href="partners.html">Partner marketplace</a> · <a href="dispatch.html">Dispatch</a> · <a href="shopping-help.html">Shopping help</a> · <a href="account.html">My Biserry</a></p>
-  <p><strong>Biserry Groceries</strong> — Amac Market, Abuja</p>
-  <p>WhatsApp Support: +234 810 058 4211 • Orders: +234 811 810 3510 • Instagram: @biserry_groceries</p>
-  <p>Prices and availability may be confirmed before delivery.</p>
-</footer>
-<script type="module" src="js/store.js?v=20261227-premium-market"></script>
+
+
+<!-- CUSTOMER-FOOT:START -->
+<nav class="customerBottomNav" aria-label="Quick shopping navigation"><a href="index.html" aria-current="page" class="current"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10H15v-6H9v6H3z"/></svg><span>Home</span></a><a href="shop.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16l-1 13H5zM8 8V6a4 4 0 0 1 8 0v2"/></svg><span>Shop</span></a><a href="shopping-planner.html#requests"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/></svg><span>My list</span><span class="journeyBadge" data-list-count hidden>0</span></a><a href="cart.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h2.5l2 11h12l2-8H6"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="18" cy="19.5" r="1.5"/></svg><span>Cart</span><span class="journeyBadge" id="bottomCartCount">0</span></a><a href="track-order.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4zM7 8h10M7 12h10M7 16h5"/><path d="m18 4 2 2"/></svg><span>Orders</span></a></nav>
+<footer class="customerFooter"><strong>Biserry Groceries</strong><p>Amac Market, Abuja · Delivery &amp; pickup</p><p class="journeyContact">Support: +234 810 058 4211 · Orders: +234 811 810 3510</p><div><a href="shopping-help.html">Shopping help</a><a href="farmers-market.html#my-quotes">My price requests</a><a href="https://wa.me/2348100584211" target="_blank" rel="noopener noreferrer">WhatsApp support</a></div><small>Prices and availability are confirmed before payment. External partner sellers have separate checkout.</small></footer>
+<!-- CUSTOMER-FOOT:END -->
+<script type="module" src="js/customer-shell.js?v=20261227-journey"></script>
+<script type="module" src="js/store.js?v=20261227-connected"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {

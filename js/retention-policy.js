@@ -1,4 +1,4 @@
-import { productSection, publicImageRef, safeCartItem, productAvailability } from "./catalogue-sections.js";
+import { productSection, publicImageRef, safeCartItem, shoppingAvailability, canRequestOrder, uniqueDisplayProducts } from "./catalogue-sections.js";
 
 export const money = value => new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:2}).format(value);
 const integer = n => Number.isSafeInteger(Number(n)) && Number(n)>0;
@@ -7,25 +7,25 @@ export const itemKey = (id,variantId) => String(id)+(variantId?"__"+String(varia
 
 /** Return only currently purchasable, exact product/pack options; never guess a substitute. */
 export function liveOptions(products=[]) {
-  return products.filter(p=>p?.isActive===true && p.id).flatMap(p=>{
+  return uniqueDisplayProducts(products).filter(p=>p?.isActive===true && p.id).flatMap(p=>{
     const variants=p.hasVariants?(Array.isArray(p.variants)?p.variants.filter(v=>v.id && v.isActive!==false):[]):[p];
-    return variants.filter(v=>productAvailability(p,v===p?null:v).kind==="confirmed" && !(v===p && p.hasVariants)
+    return variants.filter(v=>canRequestOrder(shoppingAvailability(p,v===p?null:v)) && !(v===p && p.hasVariants)
       && Number.isFinite(Number(v.price)) && Number(v.price)>1 && integer(v.stock)).map(v=>{
       const variantId=p.hasVariants?String(v.id):null;
-      return safeCartItem({cartId:itemKey(p.id,variantId),productId:String(p.id),variantId,name:String(p.name||"Product")+(variantId?" — "+String(v.name||"Option"):""),
-        price:Number(v.price),stock:Number(v.stock),imageUrl:publicImageRef(v.imageUrl||p.imageUrl||p.image),quantity:1,collection:productSection(p)});
+      return {...safeCartItem({cartId:itemKey(p.id,variantId),productId:String(p.id),variantId,name:String(p.name||"Product")+(variantId?" — "+String(v.name||"Option"):""),
+        price:Number(v.price),stock:Number(v.stock),imageUrl:publicImageRef(v.imageUrl||p.imageUrl||p.image),quantity:1,collection:productSection(p)}),availabilityLabel:shoppingAvailability(p,v===p?null:v).label};
     });
   });
 }
 /** Legacy, enquiry and pre-order records may prompt a quote, never a cart line. */
 export function referenceOptions(products=[]) {
-  return products.filter(p=>p?.isActive===true && p.id).flatMap(p=>{
+  return uniqueDisplayProducts(products).filter(p=>p?.isActive===true && p.id).flatMap(p=>{
     const variants=p.hasVariants?(Array.isArray(p.variants)?p.variants.filter(v=>v.id && v.isActive!==false):[]):[p];
     return variants.map(v=>{
-      const state=productAvailability(p,v===p?null:v);
-      if(state.kind==="confirmed")return null;
+      const state=shoppingAvailability(p,v===p?null:v);
+      if(canRequestOrder(state))return null;
       const id=p.hasVariants?String(v.id):null;
-      return {cartId:itemKey(p.id,id),productId:String(p.id),variantId:id,name:String(p.name||"Product")+(id?" — "+String(v.name||"Option"):""),imageUrl:publicImageRef(v.imageUrl||p.imageUrl||p.image),price:state.price,availabilityLabel:state.label};
+      return {cartId:itemKey(p.id,id),productId:String(p.id),variantId:id,name:String(p.name||"Product")+(id?" — "+String(v.name||"Option"):""),nameBase:String(p.name||"Product"),unit:id?String(v.name||"selected pack"):String(p.packSize||"pack"),imageUrl:publicImageRef(v.imageUrl||p.imageUrl||p.image),price:state.price,availabilityLabel:state.label};
     }).filter(Boolean);
   });
 }

@@ -16,6 +16,8 @@ test("reviewed SKU only; expired, legacy, preorder and duplicate cart quantities
  const {validateLine}=await policy;
  assert.deepEqual(validateLine(reviewed,item),{quantity:2,price:500,coldChainRequired:false});
  assert.throws(()=>validateLine({...reviewed,catalogueRevision:""},item),/requires availability/);
+ assert.deepEqual(validateLine({...reviewed,catalogueRevision:"",availabilityMode:""},item,0,"request"),{quantity:2,price:500,coldChainRequired:false});
+ assert.throws(()=>validateLine({...reviewed,stockValidUntil:"2000-01-01"},item,0,"request"),/requires availability/);
  assert.throws(()=>validateLine({...reviewed,stockValidUntil:"2000-01-01"},item),/requires availability/);
  assert.throws(()=>validateLine({...reviewed,name:"Pre-order Rice"},item),/preorder/);
  assert.throws(()=>validateLine(reviewed,item,2),/availability/);

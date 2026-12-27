@@ -37,6 +37,9 @@ jobs:
       - name: Verify referral marketplace and commission desk
         run: PLAYWRIGHT_PATH="$RUNNER_TEMP/biserry-browser/node_modules/playwright" node tests/partner-browser.cjs
 
+      - name: Verify connected journeys and back navigation on all customer pages
+        run: PLAYWRIGHT_PATH="$RUNNER_TEMP/biserry-browser/node_modules/playwright" node tests/customer-journey-browser.cjs
+
       - name: Verify private basket profitability estimator
         run: PLAYWRIGHT_PATH="$RUNNER_TEMP/biserry-browser/node_modules/playwright" node tests/profitability-browser.cjs
 

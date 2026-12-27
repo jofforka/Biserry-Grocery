@@ -29,15 +29,16 @@ export const runTransaction=async(d,fn)=>fn({get:getDoc,set:write,update:write})
  page.on("dialog",d=>d.accept());await page.route("**/js/firebase-service.js",route=>route.fulfill({contentType:"application/javascript",body:fake}));
  try{
  const base="http://127.0.0.1:"+server.address().port;
- await page.goto(base+"/shopping-planner.html");await page.getByText("Rice (5 kg)",{exact:true}).first().waitFor();
- assert.equal(await page.locator(".plannerProduct").filter({hasText:"Catfish"}).getByRole("button",{name:"Add"}).count(),0);assert.equal(await page.locator(".plannerProduct").filter({hasText:"Catfish"}).getByRole("link",{name:"Get quote"}).count(),1);
+ await page.goto(base+"/shopping-planner.html#basket");await page.getByText("Rice (5 kg)",{exact:true}).first().waitFor();
+ assert.equal(await page.locator(".plannerProduct").filter({hasText:"Catfish"}).getByRole("button",{name:"Add",exact:true}).count(),0);assert.equal(await page.locator(".plannerProduct").filter({hasText:"Catfish"}).getByRole("button",{name:"Add to list"}).count(),1);
  await page.locator(".plannerProduct").filter({hasText:"Rice (5 kg)"}).getByRole("button",{name:"Add",exact:true}).click();
  await page.locator("#budget").fill("3000");assert.match(await page.locator("#budgetSummary").innerText(),/500.*left/);
- await page.locator("#listName").fill("Monthly restock");await page.locator("#savePlanner").click();await page.getByText("Monthly restock",{exact:true}).waitFor();
+ await page.locator("#listName").fill("Monthly restock");await page.locator("#savePlanner").click();await page.locator("[data-list-mode=saved]").click();await page.getByText("Monthly restock",{exact:true}).waitFor();
+ await page.locator("[data-list-mode=meals]").click();
  await page.locator("#mealTabs").getByRole("button",{name:"Egusi soup"}).click();assert.match(await page.locator(".mealIngredient").filter({hasText:"Palm oil"}).innerText(),/1 litre/);
  await page.locator(".mealIngredient").filter({hasText:"Palm oil"}).locator("select").selectOption("oil__one");await page.locator(".mealIngredient").filter({hasText:"Palm oil"}).getByRole("button",{name:"Add ingredient"}).click();
  await page.evaluate(()=>localStorage.setItem("biserryCart",JSON.stringify([{cartId:"already",productId:"already",name:"Already in cart",price:250,stock:5,quantity:1}])));
- await page.locator("#plannerAddCart").click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem("biserryCart")||"[]").length===3);
+ await page.locator("[data-list-mode=basket]").click();await page.locator("#plannerAddCart").click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem("biserryCart")||"[]").length===3);
  assert.match(await page.locator("#plannerTotal").innerText(),/3,500/);assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("biserryCart"))[0].productId),"already");
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),"planner mobile overflow");
  await page.evaluate(()=>localStorage.setItem("__retentionUser","buyer-demo"));
