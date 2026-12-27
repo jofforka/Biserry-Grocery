@@ -476,6 +476,7 @@ function updateVisibilitySummary() {
 }
 
 async function setManyProductsActive(ids, isActive, label) {
+  if(isActive){alert("Activate products through the complete Catalogue Refresh price list.");return;}
   if (!ids.length) { alert("Please select at least one product."); return; }
   const action = isActive ? "activate" : "deactivate";
   if (!confirm(`${label}: ${action} ${ids.length.toLocaleString()} product(s)?`)) return;
@@ -503,6 +504,7 @@ async function setManyProductsActive(ids, isActive, label) {
 }
 
 async function setAllProductsActive(isActive) {
+  if(isActive){alert("Activate products through the complete Catalogue Refresh price list.");return;}
   const action = isActive ? "activate" : "deactivate";
   const expected = totalProductCount || 0;
   if (!confirm(`${action === "activate" ? "Activate" : "Deactivate"} ALL ${expected.toLocaleString()} products? This operation reads the catalogue once and writes each product once.`)) return;
@@ -551,8 +553,7 @@ async function analyseCatalogue(){
   }catch(e){alert("Catalogue analysis failed: "+e.message)}finally{analyseCatalogueBtn.disabled=false;analyseCatalogueBtn.textContent="Analyze / Refresh Quality";}
 }
 async function activateReadyProducts(){
-  if(!confirm("Activate every product currently marked Ready to Activate? Products still needing review will remain inactive.")) return;
-  try{const snap=await getDocs(query(collection(db,"products"),where("readyToActivate","==",true)));const ids=snap.docs.filter(d=>d.data().isActive!==true).map(d=>d.id);if(!ids.length)return alert("No inactive Ready products found. Run Analyze / Refresh Quality if needed.");await setManyProductsActive(ids,true,"Ready catalogue");await audit("activate_ready_products",{count:ids.length});}catch(e){alert("Could not activate ready products: "+e.message)}
+  alert("Catalogue quality does not establish stock or availability. Use Catalogue Refresh with an approved price list.");
 }
 async function loadProducts(page = 1) {
   productsTable.innerHTML = `<tr><td colspan="11"><div class="emptyState">Loading up to ${PRODUCT_PAGE_SIZE} ${getFilterDisplayName()}…</div></td></tr>`;
@@ -672,6 +673,13 @@ form.addEventListener("submit", async (event) => {
     };
   }
 
+  const original=editingId?getLoadedProduct(editingId):null;
+  if(productData.isActive&&(!original||original.isActive!==true)){
+    alert("New and inactive products are drafts until included in the complete Catalogue Refresh price list.");return;
+  }
+  if(original?.isActive===true&&productSection(original)!==productSection(productData)&&productData.isActive){
+    alert("Deactivate this product before moving it to another collection, then include it in that collection's new price list.");return;
+  }
   const numericStocks=hasOptions?(productData.variants||[]).map(v=>Number(v.stock||0)):[Number(productData.stock||0)];
   if(numericStocks.some(v=>!Number.isFinite(v)||v<0)){alert("Stock cannot be negative.");return;}
   if(Number(productData.lowStockThreshold||0)<0){alert("Low-stock threshold cannot be negative.");return;}

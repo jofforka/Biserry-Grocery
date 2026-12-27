@@ -77,12 +77,12 @@ publish.addEventListener("click",async()=>{
      }
      const time=serverTimestamp();
      for(const u of plan.updates){
-       tx.update(doc(db,"products",u.id),{...u.patch,updatedAt:time});
+       tx.update(doc(db,"products",u.id),{...u.patch,catalogueRevision:refreshRef.id,updatedAt:time});
        tx.set(doc(db,"productOperations",u.id),{...u.privateData,lastRefreshId:refreshRef.id,updatedAt:time},{merge:true});
      }
      for(const d of plan.retire)tx.update(doc(db,"products",d.id),{isActive:false,updatedAt:time});
      for(const {item,ref} of created){
-       tx.set(ref,{...item.publicData,createdAt:time,updatedAt:time});
+       tx.set(ref,{...item.publicData,catalogueRevision:refreshRef.id,createdAt:time,updatedAt:time});
        tx.set(doc(db,"productOperations",ref.id),{...item.privateData,lastRefreshId:refreshRef.id,updatedAt:time});
      }
      tx.set(refreshRef,{section:plan.section,supplier:plan.supplier,markupPct:plan.markupPct,roundingStep:plan.roundingStep,activeBefore:plan.activeBefore,activeAfter:plan.published,retired:plan.retire.length,newProducts:created.length,createdAt:time});

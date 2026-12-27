@@ -58,3 +58,13 @@ test("CSV and tab-separated lists are supported, not guessed from documents",asy
  assert.equal(parseSupplierList('name,wholesalePrice\n"Rice, 5 kg",5000')[0].name,"Rice, 5 kg");
  assert.throws(()=>parseSupplierList("name,description,price\nBiscuit,unknown,500"),/one column/);
 });
+
+test("legacy activation controls cannot bypass the reviewed full-list workflow",()=>{
+ const fs=require('node:fs');const path=require('node:path');
+ const root=path.resolve(__dirname,'..');
+ const admin=fs.readFileSync(path.join(root,'js/admin-products.js'),'utf8');
+ const rules=fs.readFileSync(path.join(root,'firestore.rules.v11.1-stability'),'utf8');
+ assert.match(admin,/Activate products through the complete Catalogue Refresh price list/);
+ assert.match(rules,/reviewedCatalogueActivation\(\)/);
+ assert.match(rules,/catalogueRevision != resource.data.get/);
+});

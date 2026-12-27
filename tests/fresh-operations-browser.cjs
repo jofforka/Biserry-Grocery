@@ -70,6 +70,7 @@ try{
  assert.equal(publicWrites.find(r=>r.id==="g1").data.price,550);
  assert.equal(publicWrites.find(r=>r.id==="g2").data.isActive,false);
  assert.equal(publicWrites.find(r=>r.id==="g3").data.availabilityMode,"enquiry");
+ assert.ok(publicWrites.find(r=>r.id==="g3").data.catalogueRevision);
  assert.doesNotMatch(JSON.stringify(publicWrites),/supplier|costPrice|markupPct/);
  assert.equal(refreshWrites.filter(r=>r.collection==="productOperations").length,2);
  console.log("Fresh pricing, mixed order handoff, and complete collection refresh browser acceptance passed.");

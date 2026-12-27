@@ -246,15 +246,15 @@
           <div class="adminActions" style="display:flex;flex-wrap:wrap;gap:8px;">
             <button class="btn outline" type="button" id="selectAllProductsBtn">Select Current Page</button>
             <button class="btn outline" type="button" id="clearProductSelectionBtn">Clear Selection</button>
-            <button class="btn" type="button" id="activateSelectedBtn">Activate Selected</button>
+            <a class="btn" href="catalogue-refresh.html">Activate from approved list</a>
             <button class="btn outline" type="button" id="deactivateSelectedBtn">Deactivate Selected</button>
-            <button class="btn" type="button" id="activateReadyProductsBtn">Activate All Ready</button>
+
             <button class="btn outline" type="button" id="analyseCatalogueBtn">Analyze / Refresh Quality</button>
-            <button class="btn outline" type="button" id="activateAllProductsBtn">Activate All</button>
+
             <button class="btn" type="button" id="deactivateAllProductsBtn" style="background:#8b2d2d;">Deactivate All</button>
           </div>
         </div>
-        <p style="margin:12px 0 0;font-size:.9rem;"><strong>Inactive products remain in Biserry OS but are hidden from customers.</strong> “Analyze / Refresh Quality” creates lightweight image/stock/price/quality metadata so filters work across the full catalogue. With ~1,300 products, one analysis uses roughly one read + one write per product and should be run only when needed.</p>
+        <p style="margin:12px 0 0;font-size:.9rem;"><strong>Inactive products remain in Biserry OS but are hidden from customers.</strong> “Analyze / Refresh Quality” creates quality metadata only; activation requires an approved complete list. The filters work across the full catalogue. With ~1,300 products, one analysis uses roughly one read + one write per product and should be run only when needed.</p>
       </div>
 
       <div id="productPager" style="display:none;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 0;">
