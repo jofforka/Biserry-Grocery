@@ -8,3 +8,5 @@ exclude:
   - firebase.rules-deploy.json
   - firestore.rules.v11.1-stability
   - firestore.rules.v11-autonomous-launch
+  - assets/*-products
+  - CATALOGUE-MAINTENANCE.md

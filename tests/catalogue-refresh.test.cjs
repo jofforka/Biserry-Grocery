@@ -68,3 +68,27 @@ test("legacy activation controls cannot bypass the reviewed full-list workflow",
  assert.match(rules,/reviewedCatalogueActivation\(\)/);
  assert.match(rules,/catalogueRevision != resource.data.get/);
 });
+
+test("unique master catalogue match is added only when present on the approved list",async()=>{
+ const {parseSupplierList,planCatalogueRefresh,masterCandidates}=await api;
+ const masterIndex=[{n:"Milo Food Drink Sachet 400 g",c:"drinks",k:"BSV-MILO-400-G"},{n:"Plain Rice 5 kg",c:"grains",k:"BSV-RICE-5-KG"},{n:"Frozen Chicken 1 kg",c:"fresh",k:"BS-FREEZE"}];
+ assert.equal(masterCandidates(masterIndex,"groceries",existing).length,2);
+ const rows=parseSupplierList("name,wholesaleCost,quantity,sku\nMilo Food Drink Sachet 400 g,500,7,PRIVATE-SOURCE-REF");
+ const plan=planCatalogueRefresh(existing,rows,{section:"groceries",markupPct:10,masterIndex});
+ assert.deepEqual(plan.errors,[]);
+ assert.equal(plan.newItems.length,1);
+ assert.equal(plan.matched[0].kind,"Master catalogue match");
+ assert.equal(plan.newItems[0].publicData.sku,"BSV-MILO-400-G");
+ assert.equal(plan.newItems[0].publicData.price,550);
+ assert.equal(plan.newItems[0].privateData.supplierItemCode,"PRIVATE-SOURCE-REF");
+ assert.ok(!plan.newItems.some(x=>x.publicData.name==="Plain Rice 5 kg"));
+ assert.doesNotMatch(JSON.stringify(plan.newItems[0].publicData),/PRIVATE-SOURCE-REF|supplierItemCode|costPrice/);
+});
+test("an external item code can resolve a unique exact existing product name without exposing the code",async()=>{
+ const {parseSupplierList,planCatalogueRefresh}=await api;
+ const rows=parseSupplierList("name,sku,wholesaleCost,quantity\nBiscuit,PRIVATE-CODE,500,3");
+ const plan=planCatalogueRefresh(existing,rows,{section:"groceries",markupPct:10});
+ assert.deepEqual(plan.errors,[]);
+ assert.equal(plan.updates[0].privateData.supplierItemCode,"PRIVATE-CODE");
+ assert.equal(plan.updates[0].patch.sku,undefined);
+});
