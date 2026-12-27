@@ -25,10 +25,6 @@ async function loadZones(){
   }catch(e){zoneError=true;deliveryZone.replaceChildren(new Option("Delivery zones unavailable",""));console.warn(e);}
   finally{zoneLoaded=true;recalc();}
 }
-async function loadPaymentSettings(){
-  const el=byId("checkoutBankDetails");
-  try{const s=await getDoc(doc(db,"app_config","payment")),d=s.exists()?s.data():{};el.textContent=d.bankName&&d.accountName&&d.accountNumber?"Bank details will become available after Biserry confirms physical availability and handover arrangements. Do not transfer before that confirmation.":"Bank details have not been confirmed. You can place an order request, then contact Biserry before making any payment.";}catch{el.textContent="Bank details are temporarily unavailable. Do not transfer funds until Biserry confirms payment instructions.";}
-}
 function recalc(){
   const delivery=fulfillment.value==="Delivery";
   selectedZone=zones.find(z=>z.id===deliveryZone.value)||null;
@@ -92,7 +88,7 @@ function completeLocalOrder(order,orderId,key){
   if(cartKey(getCartForCheckout())===key){try{clearCartAfterOrder()}catch{}}
   location.href=`order-success.html?order=${encodeURIComponent(orderId)}`;
 }
-hydrateLocalCustomer();loadZones();loadPaymentSettings();syncFulfillment();syncSchedule();
+hydrateLocalCustomer();loadZones();syncFulfillment();syncSchedule();
 fulfillment.addEventListener("change",syncFulfillment);deliveryZone.addEventListener("change",()=>{byId("coldChainAck").checked=false;recalc()});
 byId("timingMode").addEventListener("change",syncSchedule);byId("coldChainAck").addEventListener("change",recalc);
 onAuthStateChanged(auth,user=>{signedInUser=user||null;if(user)hydrateAccount(user)});
@@ -143,5 +139,5 @@ form.addEventListener("submit",async event=>{
     }
     completeLocalOrder(order,orderRef.id,key);
   }catch(error){setError(error.message);errorBox.scrollIntoView({block:"nearest"});}
-  finally{submitting=false;submit.textContent="Submit order request";recalc();}
+  finally{submitting=false;submit.textContent="Place order";recalc();}
 });

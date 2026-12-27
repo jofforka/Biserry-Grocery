@@ -24,3 +24,41 @@
 .checkoutSubmit:disabled{opacity:.55;cursor:not-allowed}
 .checkoutHelp{display:block;text-align:center;padding:14px;font-weight:700;font-size:.9rem;color:#195c38}
 @media(max-width:760px){.checkoutPage .checkoutSummary{position:static}.checkoutPage .grid2{grid-template-columns:1fr}.checkoutPage .checkoutGrid{gap:12px}.checkoutPage .checkoutForm,.checkoutPage .checkoutSummary{padding:16px;border-radius:16px}}
+
+/* A compact order-first checkout. The estimate is visible before the contact form. */
+.checkoutPage .checkoutGrid{grid-template-areas:"form summary";grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr)}
+.checkoutPage .checkoutForm{grid-area:form;gap:0;padding:clamp(16px,3vw,26px)}
+.checkoutPage .checkoutSummary{grid-area:summary;padding:clamp(16px,3vw,24px)}
+.checkoutPage fieldset{padding-bottom:18px;margin-bottom:18px}
+.checkoutPage .checkoutSummaryHeading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.checkoutPage .checkoutSummaryHeading h2{margin:0;font-size:1.22rem}
+.checkoutPage .checkoutEdit{min-height:44px;display:inline-flex;align-items:center;color:#195c38;font-size:.89rem;font-weight:750}
+.checkoutPage .checkoutItems,.checkoutPage .checkoutOptions{border:1px solid #dce8e0;border-radius:12px;margin:10px 0;background:#f7faf7;overflow:hidden}
+.checkoutPage .checkoutItems summary,.checkoutPage .checkoutOptions summary{padding:12px;min-height:44px;cursor:pointer;font-weight:750;color:#214934;box-sizing:border-box;line-height:1.35}
+.checkoutPage .checkoutOptions summary span{display:block;margin:3px 0 0 17px;font-size:.76rem;color:#586b5f;font-weight:500}
+.checkoutPage .checkoutOptionsBody,.checkoutPage .checkoutPreview{padding:0 12px 10px}
+.checkoutPage .checkoutPreview{margin:0}
+.checkoutPage .checkoutSummary .summaryLine{background:transparent;color:#25412f;border-radius:0;padding:7px 0;margin-top:0;font-size:.9rem;gap:12px}
+.checkoutPage .checkoutSummary .checkoutGrandTotal{border-top:1px solid #dce8e0;margin-top:6px;padding-top:12px;font-size:1.12rem;color:#16442c;font-weight:800}
+.checkoutPage .checkoutSummary .summaryLine strong{text-align:right}
+.checkoutPage .checkoutHelp{padding:10px 0 0;font-size:.83rem}
+.checkoutPage .paymentMethodCard{display:flex;gap:12px;align-items:center;border:1px solid #cfe4d3;border-radius:12px;padding:12px;background:#f5faf5;color:#174831}
+.checkoutPage .paymentMethodCard svg{flex:0 0 26px}
+.checkoutPage .paymentMethodCard div{flex:1;min-width:0}
+.checkoutPage .paymentMethodCard strong,.checkoutPage .paymentMethodCard small{display:block}
+.checkoutPage .paymentMethodCard small{font-weight:500;color:#526457;font-size:.76rem;margin-top:3px}
+.checkoutPage .paymentMethodBadge{padding:5px 8px;background:#d9efe0;border-radius:6px;font-weight:750;font-size:.75rem;white-space:nowrap}
+.checkoutPage .checkoutPayment{border-bottom:none;padding-bottom:0;margin-bottom:14px}
+.checkoutPage .checkoutPayNote{margin:9px 0 0;font-size:.88rem;line-height:1.45;color:#3d5946}
+.checkoutPage .checkoutSubmitNote{text-align:center;color:#536858;font-size:.84rem;margin:9px 0 0}
+.checkoutPage .checkoutOptions textarea{min-height:70px;height:auto}
+.checkoutPage :is(summary,a,button):focus-visible{outline:3px solid #c98a0f;outline-offset:2px}
+@media(max-width:900px){
+ .checkoutPage .checkoutGrid{grid-template-areas:"summary" "form";grid-template-columns:minmax(0,1fr);gap:12px}
+ .checkoutPage .checkoutSummary{position:static}
+ .checkoutPage .checkoutHeading{padding:12px 16px 2px}
+ .checkoutPage .checkoutHeading h2{font-size:1.8rem;margin:4px 0}
+ .checkoutPage .checkoutHeading p{font-size:.9rem;margin-bottom:4px}
+ .checkoutPage .checkoutHeading .sectionLabel{font-size:.72rem}
+}
+@media(max-width:360px){.checkoutPage .paymentMethodCard{gap:8px;padding:10px}.checkoutPage .paymentMethodBadge{padding:4px 6px}}

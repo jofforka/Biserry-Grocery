@@ -61,6 +61,9 @@ window.acceptOrderForPayment=async orderId=>{
     await runTransaction(db,async tx=>{
       const snap=await tx.get(orderRef);if(!snap.exists())throw new Error("Order not found.");
       const order=snap.data();if(order.paymentReady!==false||order.orderStatus!=="Pending"||order.paymentStatus!=="Unpaid")throw new Error("This request is no longer eligible.");
+      const paymentSnap=await tx.get(doc(db,"app_config","payment"));
+      const payment=paymentSnap.exists()?paymentSnap.data():{};
+      if(!payment.bankName||!payment.accountName||!payment.accountNumber)throw new Error("Confirm Biserry bank payment details before opening payment.");
       await validateOrderReview(order,{
         getProduct:async id=>{const s=await tx.get(doc(db,"products",id));return s.exists()?s.data():null},
         getZone:async id=>{if(!id)return null;const s=await tx.get(doc(db,"delivery_zones",id));return s.exists()?s.data():null}
@@ -68,7 +71,7 @@ window.acceptOrderForPayment=async orderId=>{
       tx.update(orderRef,{paymentReady:true,fulfilmentAcceptedAt:serverTimestamp(),updatedAt:serverTimestamp()});
       tx.set(trackingRef,{paymentReady:true,updatedAt:serverTimestamp()},{merge:true});
     });
-    await loadOrders();alert("Payment is now open. Contact the customer using the agreed order channels.");
+    await loadOrders();alert("Payment is now open on the customer’s order page. Contact the customer using the agreed order channels.");
   }catch(err){alert("Availability confirmation blocked: "+err.message)}
 };
 

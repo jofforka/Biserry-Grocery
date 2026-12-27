@@ -52,3 +52,22 @@ test("new order is atomic and payment readiness is server-gated",()=>{
  assert.match(read("firestore.rules.v11.1-stability"),/existsAfter[\s\S]*validNewTracking\(orderId\)/);
  assert.match(read("firestore.rules.v11.1-stability"),/paymentReadyForOrder\(orderId\)/);
 });
+
+test("checkout simplifies payment while preserving the confirmation gate and uses one foreground status listener",()=>{
+ const read=p=>fs.readFileSync(path.join(__dirname,"..",p),"utf8");
+ const checkout=read("checkout.html"), success=read("js/order-success.js"), tracking=read("js/order-tracking.js"), watch=read("js/order-status-watch.js"), payment=read("js/payment.js");
+ assert.match(checkout,/id="checkoutPreferences" class="checkoutOptions"/);
+ assert.doesNotMatch(checkout,/id="paymentMethod"/);
+ assert.match(checkout,/id="placeOrderBtn"[^>]+>Place order/);
+ assert.match(success,/current\.paymentReady===true/);
+ assert.match(success,/current\.orderStatus==="Cancelled"/);
+ assert.match(success,/watchOrderStatus\(orderId/);
+ assert.match(tracking,/watchOrderStatus\(clean/);
+ assert.match(watch,/onSnapshot\(doc\(db,"orderTracking",id\)/);
+ assert.match(watch,/snapshot\.metadata\?\.fromCache\|\|snapshot\.metadata\?\.hasPendingWrites/);
+ assert.match(watch,/document\.visibilityState==="hidden"/);
+ assert.match(watch,/unsubscribe\(\)/);
+ assert.match(payment,/ts\.metadata\?\.fromCache/);
+ assert.match(payment,/current\.metadata\?\.fromCache/);
+ assert.match(read("js/admin-orders.js"),/Confirm Biserry bank payment details before opening payment/);
+});

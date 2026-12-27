@@ -13,7 +13,7 @@ export const signInWithEmailAndPassword=async()=>({user:null}),createUserWithEma
 export const collection=(d,name)=>({name}),query=(c,...parts)=>({name:c.name,parts}),where=(field,op,value)=>({field,op,value}),orderBy=()=>({}),limit=()=>({}),startAfter=()=>({});
 export const doc=(d,name,id)=>({name,id}),getDoc=async r=>({id:r.id,exists:()=>state[r.name]?.[r.id]!==undefined,data:()=>state[r.name]?.[r.id]});
 export const getDocs=async r=>{const rows=Object.entries(state[r.name]||{}).filter(([id,v])=>!r.parts||r.parts.every(p=>!p.field||p.op!=="=="||v[p.field]===p.value));return {size:rows.length,docs:rows.map(([id,v])=>({id,data:()=>v,exists:()=>true}))}};
-export const onSnapshot=(q,cb)=>{getDocs(q).then(cb);return()=>{}};
+export const onSnapshot=(q,opts,cb)=>{if(typeof opts==="function")getDocs(q).then(opts);else getDoc(q).then(cb);return()=>{}};
 export const addDoc=async(c,v)=>{const id="quote-"+(Object.keys(state[c.name]||{}).length+1);state[c.name]??={};state[c.name][id]=v;save();return{id}};
 export const updateDoc=async()=>{},setDoc=async()=>{},deleteDoc=async()=>{},runTransaction=async(d,cb)=>cb({get:getDoc,set:async()=>{},update:async()=>{}}),writeBatch=()=>({set(){},commit:async()=>{}}),getCountFromServer=async()=>({data:()=>({count:0})});
 `;
