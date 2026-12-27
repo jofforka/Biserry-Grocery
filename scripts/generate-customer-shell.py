@@ -17,7 +17,8 @@ PAGES={
  'shopping-help.html':('Shopping help','home','index.html','Home'),
  'dispatch.html':('Delivery service','home','index.html','Home'),
  'dispatch-track.html':('Track delivery','orders','dispatch.html','Delivery service'),
- 'offline.html':('Offline','home','index.html','Home')
+ 'offline.html':('Offline','home','index.html','Home'),
+ 'food-savings.html':('Save for food','home','index.html','Home')
 }
 icons={
  'home':'<path d="m3 10 9-7 9 7v10H15v-6H9v6H3z"/>',
@@ -41,7 +42,7 @@ def navlinks(active,mobile=False,menu=False):
 def shell(page,target):
  title,active,fallback,label=PAGES[page]
  nav=navlinks(active)
- more=''.join(f'<a href="{link}">{text}</a>' for link,text in [('account.html','My account'),('farmers-market.html#my-quotes','My price requests'),('shopping-planner.html#meals','Shop by meal'),('shopping-planner.html#business','Bulk & business orders'),('partners.html','Partner shops'),('dispatch.html','Delivery service'),('shopping-help.html','Help')])
+ more=''.join(f'<a href="{link}">{text}</a>' for link,text in [('food-savings.html','Save for food (Ajo)'),('account.html','My account'),('farmers-market.html#my-quotes','My price requests'),('shopping-planner.html#meals','Shop by meal'),('shopping-planner.html#business','Bulk & business orders'),('partners.html','Partner shops'),('dispatch.html','Delivery service'),('shopping-help.html','Help')])
  head=f'''<!-- CUSTOMER-SHELL:START -->
 <a class="journeySkip" href="#{target}">Skip to main content</a>
 <header class="topbar customerShell">

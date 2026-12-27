@@ -1,7 +1,7 @@
 const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const policy=import("../js/journey-policy.js"),list=import("../js/list-requests.js"),root=path.resolve(__dirname,".."),origin="https://biserrygrocery.com";
 test("each inside page has one visible labelled back control and consistent five shopping routes",()=>{
- for(const page of ["shop.html","shopping-planner.html","farmers-market.html","cart.html","checkout.html","track-order.html","order-success.html","payment.html","account.html","partners.html","shopping-help.html","dispatch.html","dispatch-track.html","offline.html"]){
+ for(const page of ["shop.html","shopping-planner.html","farmers-market.html","cart.html","checkout.html","track-order.html","order-success.html","payment.html","account.html","partners.html","shopping-help.html","dispatch.html","dispatch-track.html","offline.html","food-savings.html"]){
   const s=fs.readFileSync(path.join(root,page),"utf8");
   assert.equal((s.match(/id="customerBack"/g)||[]).length,1,page);
   assert.equal((s.match(/class="customerBottomNav"/g)||[]).length,1,page);

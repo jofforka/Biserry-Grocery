@@ -1,0 +1,14 @@
+.foodAjo{max-width:1050px;margin:0 auto;padding:16px clamp(16px,4vw,32px) 30px;color:#18372a}
+.foodAjoIntro{display:flex;gap:16px;align-items:center;padding:22px;background:#e1f1df;border:1px solid #c9e0cc;border-radius:22px;margin-bottom:15px}
+.foodAjoIntro h1{font-size:clamp(1.6rem,4.5vw,2.6rem);line-height:1.12;margin:.3rem 0}
+.foodAjoIntro p{margin:.4rem 0;color:#36574a}.foodAjoIcon{font-size:2.7rem;background:#fff;border-radius:18px;padding:10px}
+.foodAjoSteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 28px}
+.foodAjoSteps div{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;padding:12px 4px;background:white;border:1px solid #e0e9e2;border-radius:12px}
+.foodAjoSteps b{color:white;background:#0f4f2b;border-radius:50%;width:28px;height:28px;display:grid;place-content:center}
+.foodAjoGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px;margin:14px 0}
+.foodAjoCard{background:white;border:1px solid #d7e5d9;padding:18px;border-radius:18px;display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.foodAjoCard h3,.foodAjoCard p{margin:0;overflow-wrap:anywhere}.foodAjoBadge{align-self:flex-start;padding:6px 10px;border-radius:999px;background:#e6f3e4;color:#24543a;font-weight:700;font-size:.85rem}
+.foodAjoAmount{font-size:1.65rem;color:#0f4f2b}.foodAjoPlaces{font-weight:700}.foodAjoCard details,.foodAjoInfo{padding:12px;background:#f2f6f1;border-radius:10px}
+.foodAjoInfo{margin:22px 0}.foodAjoInfo summary,.foodAjoCard summary{cursor:pointer;font-weight:700;min-height:36px}.foodAjoHelp{font-size:.9rem}.foodAjo [hidden]{display:none!important}
+.foodAjoHome{display:flex;gap:13px;align-items:center;margin:15px auto;max-width:1220px;padding:15px 18px;background:#e6f2e4;border:1px solid #cee3cc;border-radius:16px;text-decoration:none;color:#123d24}.foodAjoHome i{font-style:normal;font-size:1.9rem}.foodAjoHome span{flex:1;display:grid;gap:3px}.foodAjoHome small{color:#365b42}.foodAjoHome b{font-size:1.1rem}.foodAjoHome strong{font-size:1.4rem}
+@media(max-width:380px){.foodAjoIntro{padding:14px;gap:10px}.foodAjoIcon{font-size:2rem}.foodAjoSteps strong{font-size:.8rem}}
