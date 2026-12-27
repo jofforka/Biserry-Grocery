@@ -29,7 +29,7 @@ const stub=`export const db={};export const collection=()=>({});export const que
  assert.equal(await page.locator("#searchInput").inputValue(),"chicken");
  assert.equal(await page.locator("[data-source=fresh]").getAttribute("aria-pressed"),"true");
  await page.locator("[data-category=meat]").click();
- await page.locator(".collectionCartLink").click();
+ await page.locator(".customerBottomNav").getByRole("link",{name:/Cart/}).click();
  await page.waitForURL(/cart\.html/);
  await page.goBack();await page.waitForSelector(".productGrid .card");
  assert.equal(await page.locator("[data-category=meat]").getAttribute("aria-pressed"),"true");

@@ -167,7 +167,7 @@ function productCard(p){
     ${priceDisplay(p,v,availability)}
     <p class="stockText availability-${availability.kind}">${esc(availability.label)}</p>
     ${canBuy?`<div class="quantityRow"><button class="qtyBtn" aria-label="Decrease quantity for ${esc(p.name)}" onclick="decreaseProductQty(${arg(p.id)})" type="button" ${q<=1?"disabled":""}>−</button><div class="qtyDisplay" aria-label="Quantity">${q}</div><button class="qtyBtn" aria-label="Increase quantity for ${esc(p.name)}" onclick="increaseProductQty(${arg(p.id)})" type="button" ${q>=availability.stock?"disabled":""}>+</button></div>`:""}
-    <div class="productActionRow"><button class="wishlistBtn ${wished?'active':''}" aria-label="${wished?"Remove from saved items":"Save this item"}" aria-pressed="${wished}" onclick="toggleWishlist(${arg(p.id)})" type="button">${wished?"♥":"♡"}</button><button class="btn addBtn ${enquiry?"enquiryBtn":""}" onclick="${enquiry?"requestAvailability":"addToCart"}(${arg(p.id)})" type="button" ${(!canBuy&&!enquiry)?"disabled":""}>${action}</button></div>
+    <div class="productActionRow"><button class="wishlistBtn ${wished?'active':''}" aria-label="${wished?"Remove from saved items":"Save this item"}" aria-pressed="${wished}" onclick="toggleWishlist(${arg(p.id)})" type="button">${wished?"♥":"♡"}</button><button class="btn addBtn ${enquiry?"enquiryBtn":""}" onclick="${enquiry?"requestAvailability":"addOneToCart"}(${arg(p.id)})" type="button" ${(!canBuy&&!enquiry)?"disabled":""}>${action}</button></div>
     </div></article>`;
 }
 function categoryRank(category){const order=currentSource==="fresh"?FRESH_CATEGORY_ORDER:CATEGORY_ORDER;const i=order.indexOf(String(category||"").toLowerCase());return i<0?order.length:i}
@@ -261,7 +261,7 @@ function updateShoppingGuide(){
  const scoped=uniqueDisplayProducts(products.filter(p=>productSection(p)===currentSource));
  if(!scoped.length){el.textContent="Pick a collection to see products. Special requests can go into My list.";return;}
  const confirmed=scoped.some(p=>p.hasVariants?availableVariants(p).some(v=>canRequestOrder(shoppingAvailability(p,v))):canRequestOrder(shoppingAvailability(p,null)));
- el.textContent=confirmed?"Choose your size and add to cart. We confirm stock, price and delivery before payment.":"No products ready for a normal cart request in this selection. Use My list for special items.";
+ el.textContent=confirmed?"Add to cart. We check stock and price before payment.":"No products ready for a normal cart request in this selection. Use My list for special items.";
 }
 function renderProducts(){
   updateShoppingGuide();
@@ -297,6 +297,7 @@ window.requestAvailability=id=>{
   renderProducts();renderFeatured();if(activeModalProductId===id)refreshProductModal();
   toast("Added to My list. Ask for prices when ready.");
 };
+window.addOneToCart=id=>{selectedQuantities[id]=1;window.addToCart(id)};
 window.addToCart=id=>{
   const p=products.find(x=>String(x.id)===String(id));if(!p)return;
   const v=getSelectedVariant(p),availability=shoppingAvailability(p,v),q=getSelectedQuantity(id),cartId=v?`${p.id}__${v.id}`:p.id,price=availability.price,stock=availability.stock,name=v?`${p.name} - ${v.name}`:p.name,img=normalizeImageUrl(v?.imageUrl||p.imageUrl||p.image);

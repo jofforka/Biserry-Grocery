@@ -60,3 +60,17 @@ body[data-customer-page] input:not([type=checkbox]):not([type=radio]),body[data-
 .quoteModes{grid-template-columns:repeat(2,minmax(0,1fr));max-width:600px}.retentionPanel[data-quote-panel][hidden]{display:none!important}.orderQuickPaths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 16px}.orderQuickPaths a{background:#fff;border:1px solid var(--journey-border);border-radius:13px;color:#1c4e33;padding:12px;text-decoration:none!important;display:block}.orderQuickPaths a[hidden]{display:none!important}.orderQuickPaths strong,.orderQuickPaths small{display:block;line-height:1.35}.orderQuickPaths small{color:#526e59;margin-top:4px}.journeyMoreHelp{border:1px solid var(--journey-border);padding:12px;margin:18px auto 10px;border-radius:13px;text-align:left;max-width:520px}.journeyMoreHelp summary{font-weight:700;cursor:pointer;color:#1b4b31}.journeyMoreHelp .retentionActions{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}.journeyContact{font-size:.84rem}
 @media(max-width:640px){.quoteModes{grid-template-columns:repeat(2,minmax(0,1fr))}.orderQuickPaths{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.orderQuickPaths a{padding:10px;font-size:.9rem}.orderQuickPaths small{font-size:.82rem}}
 .shoppingGuide{margin:8px 0 12px;padding:9px 11px;border-radius:10px;border:1px solid #d4e4d6;background:#f0f7ef;color:#3f5c48;font-size:.83rem;line-height:1.35}
+/* Keep the products and one-tap Add button above the fold. The cart is already
+   available from the shared header and bottom navigation; quantity edits live
+   in the product detail and cart rather than crowding every product card. */
+body[data-customer-page="shop.html"] .collectionHeading{margin-bottom:8px}
+body[data-customer-page="index.html"] .collectionHeading{margin-bottom:8px}
+body[data-customer-page] .productGrid .card .quantityRow{display:none!important}
+body[data-customer-page] .productGrid .card .productActionRow{margin-top:9px}
+@media(max-width:640px){
+ body[data-customer-page="shop.html"] .collectionHeading{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;padding:0!important;margin:0!important;clip-path:inset(50%)}
+ body[data-customer-page="shop.html"] .collectionShop{padding-top:8px!important}
+ body[data-customer-page] .shoppingGuide{font-size:.79rem;padding:6px 8px;margin:5px 0 8px}
+ body[data-customer-page] .catalogueSearchStatus{font-size:.76rem;margin:3px 0}
+ body[data-customer-page] .catalogueSourceSwitch{margin-top:3px!important;margin-bottom:8px!important}
+}
