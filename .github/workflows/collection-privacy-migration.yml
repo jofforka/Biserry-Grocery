@@ -1,0 +1,33 @@
+name: Biserry collections and private data migration
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply the verified metadata-only migration
+        type: boolean
+        default: false
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: biserry-collection-privacy
+  cancel-in-progress: false
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/*.test.cjs
+      - name: Install existing Firebase Admin dependency
+        working-directory: automation
+        run: npm install --no-audit --no-fund
+      - name: Preview or migrate collection and private procurement metadata
+        working-directory: automation
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          APPLY_COLLECTION_PRIVACY: ${{ inputs.apply }}
+        run: node migrate-collection-privacy.mjs

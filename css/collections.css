@@ -1,0 +1,41 @@
+/* Collection-first storefront: compact and legible on mobile, with strong selected states. */
+.collectionShop{padding-top:clamp(14px,2.25vw,30px)!important}
+.collectionHeading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px}
+.collectionHeading h2{font-size:clamp(23px,3.2vw,34px);line-height:1.15;letter-spacing:-.04em;margin:5px 0 0;color:#163e2c}
+.collectionCartLink{color:#174d33;white-space:nowrap;text-decoration:none;font-size:13px;font-weight:700;border:1px solid #d5e0d1;border-radius:12px;padding:9px 12px;background:white}
+.collectionShop .catalogueSourceSwitch{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 16px;padding:0}
+.collectionShop .catalogueSourceBtn{position:relative;min-width:0;border:1.5px solid #cdd9ce;border-radius:16px;box-shadow:none;min-height:72px;padding:12px;display:flex;align-items:center;gap:10px;background:#fff;color:#204b35}
+.collectionShop .catalogueSourceBtn.active{background:#164b32;border-color:#164b32;color:#fff;box-shadow:0 3px 9px rgba(19,66,43,.18)}
+.collectionShop .catalogueSourceBtn strong{display:block;font-size:clamp(13px,1.55vw,19px);line-height:1.18}
+.collectionShop .catalogueSourceBtn small{display:block;font-size:clamp(10px,1.1vw,13px);font-weight:500;color:#4c6857;margin-top:4px;line-height:1.2}
+.collectionShop .catalogueSourceBtn.active small{color:#e1f1e7}
+.collectionShop .catalogueSourceIcon{background:#e9f1e9;color:#143c27;width:42px;height:42px;flex:0 0 42px}
+.collectionShop .catalogueSourceBtn.active .catalogueSourceIcon{background:rgba(255,255,255,.16);color:white}
+.collectionIndicator{font-size:16px;margin-left:auto;flex:0 0 14px;text-align:center}
+.collectionIndicator:after{content:"›"}
+.catalogueSourceBtn.active .collectionIndicator:after{content:"✓"}
+.catalogueSourceBtn:focus-visible,.collectionCartLink:focus-visible{outline:3px solid #b78125;outline-offset:3px}
+.collectionShop .stickyShopTools{position:static!important;box-shadow:none!important;border-radius:12px!important;padding:10px!important;background:#f8fbf8!important;backdrop-filter:none!important}
+.collectionShop .shopHead{margin:0 0 8px!important}
+.collectionShop .shopHead h2,.collectionListHeading h2{font-size:clamp(19px,2vw,26px);margin:0 0 4px;color:#173f2b}
+.collectionShop .shopHead p,.collectionListHeading p{font-size:13px;margin:0;color:#48604f}
+.collectionShop .catalogueSearchStatus{font-size:12px!important;margin-top:5px!important}
+.collectionListHeading{margin-bottom:12px}
+.homeCollections .viewMoreProducts{margin:14px 0 0}
+@media(max-width:680px){
+  .collectionHeading{align-items:center;margin-bottom:12px}.collectionHeading .sectionLabel{font-size:10px}.collectionCartLink{font-size:11px;padding:7px 9px}
+  .collectionShop .catalogueSourceBtn{gap:6px;padding:9px 8px;min-height:70px;border-radius:12px}
+  .collectionShop .catalogueSourceIcon{display:none}
+  .collectionIndicator{font-size:15px;flex-basis:11px}
+  .collectionShop .catalogueSourceBtn strong{font-size:13px}
+  .collectionShop .catalogueSourceBtn small{font-size:11px;line-height:1.2}
+  .collectionShop .stickyShopTools{padding:8px!important}
+}
+
+.collectionToolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 8px}
+.collectionToolbar h2{font-size:clamp(17px,2vw,25px);margin:0;color:#163e2c;line-height:1.14}
+.collectionSearchToggle{border:1px solid #d2ddd1;border-radius:10px;padding:10px 11px;background:white;color:#174d33;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
+.collectionSearchToggle:focus-visible{outline:3px solid #b78125;outline-offset:2px}
+.collectionShop #shopTools[hidden]{display:none!important}
+.collectionShop .catalogueCategoryHeader{padding-top:8px;margin-top:0}
+@media(max-width:680px){.collectionShop .collectionHeading{margin-bottom:8px}.collectionShop .catalogueSourceSwitch{margin-bottom:10px}.collectionShop .catalogueSourceBtn{min-height:62px}.collectionShop .catalogueSourceBtn small{font-size:10px}.collectionShop .collectionHeading h2{font-size:21px}.collectionShop .collectionHeading .sectionLabel{display:none}.collectionShop .collectionToolbar h2{font-size:17px}.collectionShop .collectionSearchToggle{padding:9px;font-size:11px}.floatingCartBtn{display:none!important}}

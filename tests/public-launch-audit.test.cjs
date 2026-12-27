@@ -80,7 +80,7 @@ test("public SEO pages have canonical URLs and private pages stay out of sitemap
 
 test("final service worker rotates cache and includes shared mobile/account assets",()=>{
   const sw=read("service-worker.js");
-  assert.match(sw,/biserry-groceries-v11-9-final-freeze/);
+  assert.match(sw,/biserry-groceries-v12-collections/);
   assert.match(sw,/\.\/js\/mobile-nav\.js/);
   assert.match(sw,/\.\/js\/customer-account\.js/);
   assert.match(sw,/\.\/js\/order-success\.js/);

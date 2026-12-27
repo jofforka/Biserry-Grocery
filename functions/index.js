@@ -1,3 +1,4 @@
+const {splitProduct,publicSku}=require("./catalogue-private.cjs");
 /**
  * Biserry autonomous catalogue enrichment + supplier import processing.
  *
@@ -132,13 +133,13 @@ async function buildIndex() {
   const products = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   const bySku = new Map(); const byBarcode = new Map();
   for (const p of products) {
-    if (p.sku) bySku.set(String(p.sku).toLowerCase(), p);
+    if (p.sku) bySku.set(publicSku(p.sku).toLowerCase(), p);
     if (p.barcode) byBarcode.set(String(p.barcode), p);
   }
   return { products, bySku, byBarcode };
 }
 function bestMatch(item, index) {
-  if (item.sku && index.bySku.has(String(item.sku).toLowerCase())) return { product: index.bySku.get(String(item.sku).toLowerCase()), confidence: 100, basis: "SKU" };
+  if (item.sku && index.bySku.has(publicSku(item.sku).toLowerCase())) return { product: index.bySku.get(publicSku(item.sku).toLowerCase()), confidence: 100, basis: "SKU" };
   if (item.barcode && index.byBarcode.has(String(item.barcode))) return { product: index.byBarcode.get(String(item.barcode)), confidence: 100, basis: "barcode" };
   let best = null; let score = 0;
   for (const p of index.products) {
@@ -174,7 +175,12 @@ async function processSupplierImport(importId, payload) {
     if (sellingBelowCost || !item.name || !item.price) { await queueException(importId,item,{status:"blocked",confidence:match.confidence,priceChangePct,reason:"Invalid/missing selling price or selling price below cost."}); blocked++; continue; }
     if (needsReview) { await queueException(importId,item,{status:"review",confidence:match.confidence,priceChangePct,matchId:match.product?.id||"",matchName:match.product?.name||"",reason:"Price, product match or image requires approval."}); queued++; continue; }
     const data={...item,catalogueConfidence:match.product?match.confidence:92,matchMethod:match.basis,updatedAt:FieldValue.serverTimestamp()};
-    if(match.product) await db.collection("products").doc(match.product.id).set(data,{merge:true}); else await db.collection("products").add({...data,createdAt:FieldValue.serverTimestamp()});
+    const target=match.product?db.collection("products").doc(match.product.id):db.collection("products").doc();
+    const {publicData,privateData}=splitProduct({...data,...(match.product?.storefrontSection?{storefrontSection:match.product.storefrontSection}:{})});
+    const batch=db.batch();
+    batch.set(target,match.product?publicData:{...publicData,createdAt:FieldValue.serverTimestamp(),isActive:false},{merge:true});
+    batch.set(db.collection("productOperations").doc(target.id),{...privateData,updatedAt:FieldValue.serverTimestamp()},{merge:true});
+    await batch.commit();
     autoUpdated++;
   }
   await db.collection("supplierImports").doc(importId).set({status:"processed",autoUpdated,queued,blocked,enriched,processedAt:FieldValue.serverTimestamp()},{merge:true});

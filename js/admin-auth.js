@@ -28,6 +28,8 @@ function ensureOpsNav() {
     ["dashboard.html","Dashboard"],
     ["products.html","Products"],
     ["bulk-upload.html","Bulk Upload"],
+    ["catalogue-refresh.html","Catalogue refresh"],
+    ["fresh-pricing.html","Fresh Food pricing"],
     ["orders.html","Orders"],
     ["payments.html","Payments"],
     ["customers.html","Customers"],

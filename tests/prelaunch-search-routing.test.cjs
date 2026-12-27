@@ -6,7 +6,7 @@ const path=require('node:path');
 const root=path.resolve(__dirname,'..');
 
 test('full catalogue search index includes yam and is meaningfully complete',()=>{
-  const data=JSON.parse(fs.readFileSync(path.join(root,'data','product-search-index.json'),'utf8'));
+  const data=JSON.parse(fs.readFileSync(path.join(root,'assets','product-search-index.json'),'utf8'));
   assert.ok(data.count>=1200);
   assert.equal(data.products.length,data.count);
   assert.ok(data.products.some(p=>/^yam$/i.test(p.n)||/yam tuber/i.test(p.n)),'Yam is missing from search index');
