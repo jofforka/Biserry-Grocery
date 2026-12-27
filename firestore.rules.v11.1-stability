@@ -59,9 +59,17 @@ service cloud.firestore {
         );
     }
 
+    // Operational procurement, supplier pricing and order handoff are not customer-readable.
+    match /productOperations/{productId} { allow read, create, update, delete: if isAdmin(); }
+    match /freshFulfilments/{orderId} { allow read, create, update, delete: if isAdmin(); }
+    match /catalogueRefreshes/{refreshId} { allow read, create: if isAdmin(); allow update, delete: if false; }
+    function privateProductFields() { return ['supplier','supplierId','source','catalogueSource','traceposProductId','supplierPrice','wholesalePrice','costPrice','estimatedCost','markupPct','referenceRetailPrice','priceSourceUrl','productSourceUrl','imageSource','imageSourcePageUrl','imageSearchQuery','sourceRecency','enrichmentNotes','enrichmentError','priceConfidence','imageConfidence','dataQuality','lastPriceCheck','section','notes']; }
     match /products/{productId} {
       allow get, list: if isAdmin() || resource.data.isActive == true;
-      allow create, update, delete: if isAdmin();
+      allow create: if isAdmin() && !request.resource.data.keys().hasAny(privateProductFields());
+      allow update: if isAdmin() && (!request.resource.data.keys().hasAny(privateProductFields())
+        || !request.resource.data.diff(resource.data).affectedKeys().hasAny(privateProductFields()));
+      allow delete: if isAdmin();
     }
     match /customers/{uid} {
       allow read, create, update: if isAdmin() || ownCustomer(uid);

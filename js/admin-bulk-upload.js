@@ -6,9 +6,12 @@ import {
   getDocs,
   doc,
   updateDoc,
+  writeBatch,
   serverTimestamp
 } from "./firebase-service.js";
 
+import { splitProduct, publicSku } from "./catalogue-privacy.js";
+import { productSection } from "./catalogue-sections.js";
 protectAdminPage();
 
 const $ = (id) => document.getElementById(id);
@@ -322,7 +325,7 @@ async function loadCatalogueIndex() {
   const bySku = new Map();
   const byBarcode = new Map();
   docs.forEach(p => {
-    if (p.sku) bySku.set(String(p.sku).toLowerCase(), p);
+    if (p.sku) {const k=publicSku(p.sku).toLowerCase();const prior=bySku.get(k);bySku.set(k,prior&&prior.id!==p.id?{ambiguous:true}:p);}
     if (p.barcode) byBarcode.set(String(p.barcode), p);
   });
   return { docs, bySku, byBarcode };
@@ -330,8 +333,9 @@ async function loadCatalogueIndex() {
 
 function findBestExistingMatch(product) {
   if (!catalogueIndex) return { product: null, confidence: 0, basis: "none" };
-  if (product.sku && catalogueIndex.bySku.has(product.sku.toLowerCase())) {
-    return { product: catalogueIndex.bySku.get(product.sku.toLowerCase()), confidence: 100, basis: "SKU" };
+  if (product.sku && catalogueIndex.bySku.has(publicSku(product.sku).toLowerCase())) {
+    const hit=catalogueIndex.bySku.get(publicSku(product.sku).toLowerCase());
+    return hit.ambiguous?{product:null,confidence:0,basis:"Ambiguous SKU"}:{product:hit,confidence:100,basis:"SKU"};
   }
   if (product.barcode && catalogueIndex.byBarcode.has(product.barcode)) {
     return { product: catalogueIndex.byBarcode.get(product.barcode), confidence: 100, basis: "barcode" };
@@ -549,13 +553,13 @@ function mergeVariants(existingProduct, incomingProduct, mode) {
   const merged = [...(existingProduct.variants || [])];
   for (const incoming of incomingProduct.variants || []) {
     const matchIndex = merged.findIndex(existing => {
-      if (incoming.sku && existing.sku) return String(incoming.sku).toLowerCase() === String(existing.sku).toLowerCase();
+      if (incoming.sku && existing.sku) return publicSku(incoming.sku).toLowerCase() === publicSku(existing.sku).toLowerCase();
       return normalizeProductText(existing.name) === normalizeProductText(incoming.name);
     });
     if (matchIndex >= 0) {
       if (mode === "price") merged[matchIndex].price = incoming.price;
       else if (mode === "stock") merged[matchIndex].stock = incoming.stock;
-      else merged[matchIndex] = { ...merged[matchIndex], ...incoming };
+      else merged[matchIndex] = { ...merged[matchIndex], ...incoming, id: merged[matchIndex].id, ...(merged[matchIndex].isActive===false?{isActive:false}:{}) };
     } else if (mode === "upsert") merged.push(incoming);
   }
   return merged;
@@ -612,13 +616,12 @@ async function processProducts() {
       const existingId = product._analysis.matchId;
       if (!existingId) {
         if (mode === "upsert") {
-          await addDoc(collection(db, "products"), {
-            ...cleanProductForFirestore(product),
-            isActive: false,
-            catalogueConfidence: product._analysis.confidence,
-            matchMethod: "new-product",
-            createdAt: serverTimestamp(), updatedAt: serverTimestamp()
-          });
+          const target=doc(collection(db,"products"));
+          const {publicData,privateData}=splitProduct(cleanProductForFirestore(product));
+          const batch=writeBatch(db);
+          batch.set(target,{...publicData,isActive:false,catalogueConfidence:product._analysis.confidence,matchMethod:"new-product",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+          batch.set(doc(db,"productOperations",target.id),{...privateData,updatedAt:serverTimestamp()},{merge:true});
+          await batch.commit();
           created++;
         } else skipped++;
         continue;
@@ -646,7 +649,11 @@ async function processProducts() {
         updateData = { ...cleanProductForFirestore(product), updatedAt: serverTimestamp(), catalogueConfidence: product._analysis.confidence, matchMethod: product._analysis.matchBasis };
       }
 
-      await updateDoc(doc(db, "products", existingId), updateData);
+      const {publicData,privateData}=splitProduct({...updateData,storefrontSection:productSection(existingProduct)});
+      const batch=writeBatch(db);
+      batch.update(doc(db,"products",existingId),publicData);
+      if(Object.keys(privateData).length)batch.set(doc(db,"productOperations",existingId),{...privateData,updatedAt:serverTimestamp()},{merge:true});
+      await batch.commit();
       updated++;
     }
 
@@ -685,34 +692,7 @@ async function analyzeFile() {
 }
 
 async function queueForBackendAI() {
-  if (!parsedProducts.length) return showStatus("Analyze a supplier/master CSV first.", "error");
-  queueAiBtn.disabled = true;
-  queueAiBtn.textContent = "Queueing...";
-  try {
-    const items = parsedProducts.map(p => cleanProductForFirestore(p));
-    const chunkSize = 60; // keep each Firestore document comfortably below the 1 MiB limit
-    let batches = 0;
-    for (let i = 0; i < items.length; i += chunkSize) {
-      const chunk = items.slice(i, i + chunkSize);
-      await addDoc(collection(db, "supplierImports"), {
-        status: "pending",
-        source: "admin-ai-catalogue-manager",
-        fileName: csvFileInput.files?.[0]?.name || "catalogue.csv",
-        batchNumber: batches + 1,
-        itemCount: chunk.length,
-        items: chunk,
-        createdAt: serverTimestamp()
-      });
-      batches++;
-    }
-    showStatus(`${items.length} products queued in ${batches} backend AI batch(es). Firebase Functions will enrich product identity, pack/price references and images, then auto-process safe matches and send uncertain results to the exception queue.`, "success");
-  } catch (error) {
-    console.error(error);
-    showStatus(`Could not queue AI enrichment: ${error.message}`, "error");
-  } finally {
-    queueAiBtn.disabled = false;
-    queueAiBtn.textContent = "Queue for Backend AI Enrichment";
-  }
+  showStatus("Use the reviewed import or Fresh Food pricing desk. Unattended imports are paused while private supplier data is protected.", "error");
 }
 
 previewBtn.addEventListener("click", analyzeFile);

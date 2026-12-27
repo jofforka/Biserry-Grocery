@@ -1,58 +1,10 @@
-name: Catalogue maintenance
+name: Legacy catalogue maintenance (retired)
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/raise-active-stock.yml']
 permissions:
   contents: read
-concurrency:
-  group: biserry-catalogue-maintenance
-  cancel-in-progress: false
 jobs:
-  update:
+  retired:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Test inventory and image safeguards
-        run: node --test tests/*.test.cjs
-      - name: Install pinned Firebase Admin dependency
-        working-directory: automation
-        run: npm install --no-fund --no-audit
-      - name: Raise and verify active stock (one-time migration)
-        working-directory: automation
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: node raise-active-stock.mjs
-      - name: Repair verified supplier sizes in mixed catalogues
-        working-directory: automation
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          APPLY_VARIANT_SIZES: 'true'
-        run: node repair-ruono-variant-sizes.mjs
-      - name: Archive conflicting older options on three merged products
-        working-directory: automation
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: node archive-merged-legacy-options.mjs
-      - name: Enrich missing images (maximum 50 items and 5 searches)
-        working-directory: automation
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        shell: bash
-        run: node enrich-product-images.mjs | tee image-report.json
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: catalogue-image-report
-          path: |
-            automation/image-report.json
-            automation/missing-image-review.csv
-            automation/variant-size-report.json
-            automation/legacy-options-report.json
-          retention-days: 14
+      - run: echo "Legacy stock floors and source-specific repairs are not used for current availability. Use the reviewed supplier catalogue refresh in Biserry OS."

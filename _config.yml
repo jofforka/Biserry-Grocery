@@ -1,0 +1,10 @@
+# Static storefront publication excludes internal engineering and sourcing records.
+exclude:
+  - automation
+  - functions
+  - scripts
+  - tests
+  - data
+  - firebase.rules-deploy.json
+  - firestore.rules.v11.1-stability
+  - firestore.rules.v11-autonomous-launch

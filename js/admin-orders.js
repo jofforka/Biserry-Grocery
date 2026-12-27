@@ -1,5 +1,6 @@
 import { protectAdminPage } from "./admin-auth.js";
 import { db,collection,getDocs,getDoc,doc,updateDoc,setDoc,query,orderBy,limit,serverTimestamp,runTransaction } from "./firebase-service.js";
+import { splitOrderItems, buildFreshHandoff } from "./fulfilment-policy.js";
 protectAdminPage();
 
 const ordersTable=document.getElementById("ordersTable");
@@ -40,7 +41,7 @@ async function loadOrders(){
       <td><strong>${esc(o.paymentStatus||"Unpaid")}</strong><br><small>Release: ${esc(o.deliveryReleaseStatus||"Locked")}</small><br><a class="editBtn" href="payments.html">Payments</a></td>
       <td><select onchange="updateOrderStatus('${orderId}',this.value)">${statuses.map(x=>`<option ${o.orderStatus===x?'selected':''}>${x}</option>`).join("")}</select>
         ${stockAction}
-        <br><button class="editBtn" onclick="printInvoice('${orderId}')">Invoice</button>
+        <br><button class="editBtn" onclick="openFulfilment('${orderId}')">Fulfilment</button><br><button class="editBtn" onclick="printInvoice('${orderId}')">Invoice</button>
       </td>
       <td>${esc(c.fulfillment)}<br>${esc(c.address||c.deliveryZone)}</td>
       <td>${items}</td>
@@ -211,4 +212,55 @@ window.printInvoice=async orderId=>{
   w.document.close();
 };
 
+const dialog=document.getElementById("fulfilmentDialog"),handoff=document.getElementById("freshHandoffText"),notice=document.getElementById("fulfilmentNotice"),includeDetails=document.getElementById("includeDeliveryDetails"),statusSelect=document.getElementById("freshHandoffStatus"),saveHandoff=document.getElementById("saveFreshHandoff"),copyHandoff=document.getElementById("copyFreshHandoff");
+let openedFulfilment=null;
+function showLines(id,items){
+ const list=document.getElementById(id);list.replaceChildren();
+ for(const item of items){const li=document.createElement("li");li.textContent=String(item.name||"Product")+" × "+Number(item.quantity||0);list.append(li)}
+ if(!items.length){const li=document.createElement("li");li.textContent="No items in this collection.";list.append(li)}
+}
+function refreshHandoff(){
+ if(!openedFulfilment)return;
+ const {id,order,groups}=openedFulfilment;
+ try{handoff.value=buildFreshHandoff(id,order,groups.fresh,{includeDelivery:includeDetails.checked});copyHandoff.disabled=false;}
+ catch(e){handoff.value="";copyHandoff.disabled=true;notice.textContent=e.message}
+}
+window.openFulfilment=async id=>{
+ try{
+   const orderRef=doc(db,"orders",id),snap=await getDoc(orderRef);
+   if(!snap.exists())throw new Error("Order not found.");
+   const order=snap.data(),byId=new Map();
+   const ids=[...new Set((order.items||[]).map(i=>String(i.productId||"")).filter(Boolean))];
+   await Promise.all(ids.map(async productId=>{const p=await getDoc(doc(db,"products",productId));if(p.exists())byId.set(productId,p.data())}));
+   const groups=splitOrderItems(order.items,byId),privateRef=doc(db,"freshFulfilments",id),ops=await getDoc(privateRef);
+   openedFulfilment={id,order,groups,orderRef,privateRef};includeDetails.checked=false;
+   document.getElementById("fulfilmentOrderRef").textContent="Order "+id;
+   showLines("groceryOrderLines",groups.groceries);showLines("freshOrderLines",groups.fresh);
+   const permitted=order.paymentStatus==="Paid"&&order.deliveryReleaseStatus==="Authorized"&&order.orderStatus!=="Cancelled";
+   document.getElementById("deliveryDetailsOpt").hidden=!permitted||order.fulfillment!=="Delivery"||!groups.fresh.length;
+   statusSelect.value=ops.exists()?ops.data().status||"Not sent":"Not sent";
+   statusSelect.querySelectorAll("option").forEach((o,i)=>o.disabled=!permitted&&i>1);
+   saveHandoff.disabled=!groups.fresh.length||groups.unresolved.length>0||order.orderStatus==="Cancelled";
+   notice.textContent=groups.unresolved.length?"One or more old order items could not be identified; review before handing off.":permitted?"Payment authorized. Confirm exact products and delivery with Biserry.":"Request availability only. Do not release before payment verification.";
+   refreshHandoff();if(groups.unresolved.length)copyHandoff.disabled=true;dialog.showModal();
+ }catch(e){alert("Could not open fulfilment: "+e.message)}
+};
+includeDetails?.addEventListener("change",refreshHandoff);
+copyHandoff?.addEventListener("click",async()=>{
+ if(!openedFulfilment||openedFulfilment.groups.unresolved.length)return;
+ try{await navigator.clipboard.writeText(handoff.value);notice.textContent="Copied. Review the message and send it privately yourself."}
+ catch{handoff.focus();handoff.select();notice.textContent="Select and copy the prepared message."}
+});
+saveHandoff?.addEventListener("click",async()=>{
+ if(!openedFulfilment)return;
+ const current=openedFulfilment,next=statusSelect.value;
+ try{
+   await runTransaction(db,async tx=>{
+     const s=await tx.get(current.orderRef);if(!s.exists()||s.data().orderStatus==="Cancelled")throw new Error("Order no longer available.");
+     const o=s.data();if(!["Not sent","Availability requested"].includes(next)&&(o.paymentStatus!=="Paid"||o.deliveryReleaseStatus!=="Authorized"))throw new Error("Payment must be verified before fulfilment.");
+     tx.set(current.privateRef,{status:next,updatedAt:serverTimestamp()},{merge:true});
+   });
+   notice.textContent="Private handoff status saved. Customer order status is unchanged.";
+ }catch(e){notice.textContent=e.message}
+});
 loadOrders().catch(e=>alert(e.message));

@@ -4,6 +4,8 @@ import {
   collection,
   addDoc,
   getDocs,
+  getDoc,
+  setDoc,
   query,
   where,
   orderBy,
@@ -17,6 +19,8 @@ import {
   serverTimestamp
 } from "./firebase-service.js";
 
+import { splitProduct } from "./catalogue-privacy.js";
+import { productSection } from "./catalogue-sections.js";
 import { uploadImageToGoogleDrive } from "./google-drive-upload.js";
 
 protectAdminPage();
@@ -28,6 +32,7 @@ let allProducts = [];
 
 const esc=v=>String(v??"").replace(/[&<>'"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;","\'":"&#39;",'"':"&quot;"}[ch]));
 const form = document.getElementById("productForm");
+const sectionInput=document.getElementById("storefrontSection"),supplierInput=document.getElementById("internalSupplier");
 const nameInput = document.getElementById("name");
 const categoryInput = document.getElementById("category");
 const skuInput = document.getElementById("sku");
@@ -299,7 +304,8 @@ async function prepareVariantsForSave() {
       sku: variant.sku || "",
       price: Number(variant.price || 0),
       stock: Number(variant.stock || 0),
-      imageUrl
+      imageUrl,
+      ...(variant.isActive===false?{isActive:false}:{})
     });
   }
 
@@ -414,7 +420,7 @@ function renderProductsTable(products) {
       <tr>
         <td style="text-align:center;"><input class="productSelectionCheck" type="checkbox" data-product-id="${id}" ${selectedProductIds.has(id) ? "checked" : ""}></td>
         <td><img class="adminProductThumb" loading="lazy" decoding="async" src="${esc(image)}" alt="${esc(product.name || "Product")}" onerror="this.src='../assets/logo.png'" style="width:56px;height:56px;object-fit:contain;border-radius:12px;border:1px solid #e9ddc3;padding:4px;background:#fff;display:block;"></td>
-        <td><strong>${esc(product.name || "Unnamed product")}</strong>${product.brand?`<br><small>${esc(product.brand)}${product.packSize?` • ${esc(product.packSize)}`:""}</small>`:""}${Number(product.costPrice||0)>0&&!isOptionProduct?`<br><small>Margin: ${Math.round(((Number(product.price||0)-Number(product.costPrice||0))/Math.max(1,Number(product.price||0)))*100)}%</small>`:""}${skuText}${product.isFeatured ? "<br><span class='statusBadge'>Featured</span>" : ""}</td>
+        <td><strong>${esc(product.name || "Unnamed product")}</strong>${product.brand?`<br><small>${esc(product.brand)}${product.packSize?` • ${esc(product.packSize)}`:""}</small>`:""}${skuText}${product.isFeatured ? "<br><span class='statusBadge'>Featured</span>" : ""}</td>
         <td>${optionLabel}</td><td>${esc(product.category || "")}</td><td>${priceDisplay}</td><td>${totalStock}</td>
         <td><span class="qualityPill image-${(product.imageStatus||imageQuality(product))}">${(product.imageStatus||imageQuality(product)) === "real" ? "Real image" : (product.imageStatus||imageQuality(product)) === "missing" ? "No image" : "Placeholder"}</span></td>
         <td><span class="qualityPill ${(product.qualityStatus||catalogueQuality(product).qualityStatus)}">${product.qualityScore ?? catalogueQuality(product).qualityScore}% • ${(product.qualityStatus||catalogueQuality(product).qualityStatus)==="ready"?"Ready":"Review"}</span></td>
@@ -620,6 +626,8 @@ form.addEventListener("submit", async (event) => {
   let productData = {
     name: nameInput.value.trim(),
     category: categoryInput.value,
+    ...(sectionInput?.value?{storefrontSection:sectionInput.value}:{}),
+    supplier: supplierInput?.value.trim()||"",
     sku: skuInput ? skuInput.value.trim() : "",
     brand: brandInput?.value.trim()||"", packSize: packSizeInput?.value.trim()||"", costPrice:Number(costPriceInput?.value||0), searchAliases:(searchAliasesInput?.value||"").split(",").map(x=>x.trim()).filter(Boolean),
     productType,
@@ -670,15 +678,17 @@ form.addEventListener("submit", async (event) => {
   if(Number(productData.costPrice||0)<0){alert("Cost price cannot be negative.");return;}
   productData = {...productData, ...catalogueQuality(productData)};
   try {
+    const {publicData,privateData}=splitProduct(productData);
+    const target=editingId?doc(db,"products",editingId):doc(collection(db,"products"));
+    const batch=writeBatch(db);
+    if(editingId)batch.update(target,publicData);
+    else batch.set(target,{...publicData,createdAt:serverTimestamp()});
+    batch.set(doc(db,"productOperations",target.id),{...privateData,updatedAt:serverTimestamp()},{merge:true});
+    await batch.commit();
     if (editingId) {
-      await updateDoc(doc(db, "products", editingId), productData);
       await audit("product_updated",{productId:editingId,name:productData.name});
       alert("Product updated.");
     } else {
-      await addDoc(collection(db, "products"), {
-        ...productData,
-        createdAt: serverTimestamp()
-      });
       await audit("product_created",{name:productData.name});
       alert("Product added.");
     }
@@ -690,7 +700,7 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
-function populateProductForm(id,product){
+function populateProductForm(id,product,operations={}){
   const productType = productTypeFromProduct(product);
 
   editingId = id;
@@ -698,8 +708,10 @@ function populateProductForm(id,product){
 
   nameInput.value = product.name || "";
   categoryInput.value = product.category || "grains";
+  if(sectionInput)sectionInput.value=productSection(product);
+  if(supplierInput)supplierInput.value=operations.supplier||product.supplier||"";
   if (skuInput) skuInput.value = product.sku || "";
-  if(brandInput)brandInput.value=product.brand||"";if(packSizeInput)packSizeInput.value=product.packSize||"";if(costPriceInput)costPriceInput.value=product.costPrice||0;if(searchAliasesInput)searchAliasesInput.value=(product.searchAliases||[]).join(", ");
+  if(brandInput)brandInput.value=product.brand||"";if(packSizeInput)packSizeInput.value=product.packSize||"";if(costPriceInput)costPriceInput.value=operations.costPrice??product.costPrice??0;if(searchAliasesInput)searchAliasesInput.value=(product.searchAliases||[]).join(", ");
   productTypeInput.value = productType;
   lowStockInput.value = product.lowStockThreshold || 5;
 
@@ -727,10 +739,10 @@ function populateProductForm(id,product){
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
-window.editProduct = function(id){
+window.editProduct = async function(id){
   const product=getLoadedProduct(id);
   if(!product)return alert("Product is not loaded on this page. Refresh and try again.");
-  populateProductForm(id,product);
+  try{const snap=await getDoc(doc(db,"productOperations",id));populateProductForm(id,product,snap.exists()?snap.data():{});}catch(error){alert("Could not load private product settings: "+error.message);}
 };
 
 window.duplicateProduct = async function(id) {
@@ -755,7 +767,7 @@ window.duplicateProduct = async function(id) {
   };
 
   try {
-    const newDoc = await addDoc(collection(db, "products"), duplicatedProduct);
+    const newDoc = await addDoc(collection(db, "products"), splitProduct(duplicatedProduct).publicData);
 
     alert("Product duplicated. The copy has been created and opened for editing.");
 
