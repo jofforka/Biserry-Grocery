@@ -6,6 +6,7 @@ const fixture={
   rice:{name:"Rice",category:"grains",storefrontSection:"groceries",isActive:true,price:500,stock:5,availabilityMode:"confirmed",catalogueRevision:"r1"},
   frozen:{name:"Frozen Chicken",category:"frozen",storefrontSection:"fresh",isActive:true,price:2500,stock:4,availabilityMode:"confirmed",catalogueRevision:"r1"},
   stale:{name:"Legacy",category:"grains",storefrontSection:"groceries",isActive:true,price:200,stock:4},
+  expired:{name:"Expired rice",category:"grains",storefrontSection:"groceries",isActive:true,price:500,stock:5,availabilityMode:"confirmed",catalogueRevision:"r1",stockValidUntil:"2000-01-01"},
   preorder:{name:"Fish (pre-order)",category:"fresh",storefrontSection:"fresh",isActive:true,price:900,stock:10,availabilityMode:"confirmed",catalogueRevision:"r1"}
  },
  delivery_zones:{zone1:{zone:"Fixture zone",isActive:true,fee:2000,commissionPercent:20,biserryCommission:400,riderEarning:1600,coldChainAvailable:false},zone2:{zone:"Fixture cold chain",isActive:true,fee:2500,commissionPercent:20,biserryCommission:500,riderEarning:2000,coldChainAvailable:true}},
@@ -50,7 +51,8 @@ export const onSnapshot=()=>()=>{};
  }
  try{
   await page.goto(base+"/payment.html?order=legacy1");await page.locator("#paymentProofForm").waitFor({state:"visible"});
-  await basket(["stale"]);await page.waitForFunction(()=>document.getElementById("checkoutError").textContent.includes("requires availability"));assert.equal(await page.locator("#placeOrderBtn").isDisabled(),true);
+  await basket(["stale"]);await page.locator("#fulfillment").selectOption("Pickup");await page.waitForFunction(()=>!document.getElementById("placeOrderBtn").disabled);
+  await basket(["expired"]);await page.waitForFunction(()=>document.getElementById("checkoutError").textContent.includes("requires availability"));assert.equal(await page.locator("#placeOrderBtn").isDisabled(),true);
   await basket(["preorder"]);await page.waitForFunction(()=>document.getElementById("checkoutError").textContent.includes("requires availability"));assert.equal(await page.locator("#placeOrderBtn").isDisabled(),true);
   await basket(["rice","frozen"]);await page.locator("#coldChainPanel").waitFor({state:"visible"});
   await page.locator("#deliveryZone").selectOption("zone1");assert.match(await page.locator("#checkoutDeliveryFee").innerText(),/2,000/);assert.match(await page.locator("#checkoutTotal").innerText(),/5,000/);
@@ -75,6 +77,12 @@ export const onSnapshot=()=>()=>{};
   await page.goto(base+"/admin/delivery-zones.html");await page.locator('[data-edit="zone1"]').click();assert.equal(await page.locator("#zoneColdChainAvailable").isChecked(),false);
   await page.locator("#zoneColdChainAvailable").check();await page.locator("#saveZoneBtn").click();await page.waitForFunction(()=>document.getElementById("zoneStatus").textContent==="Delivery zone saved.");
   const zoneWrites=await page.evaluate(()=>JSON.parse(localStorage.getItem("__checkoutWrites")).filter(w=>w.collection==="delivery_zones"));assert.equal(zoneWrites.at(-1).data.coldChainAvailable,true);assert.equal(zoneWrites.at(-1).id,"zone1");
-  assert.equal(errors.length,0,errors.join("\n"));console.log("Mobile checkout acceptance: stale & pre-order hold, known-zone cold-chain gate, pickup, exact total, requested date and substitutions, atomic order/tracking, private notes, payment blocked then enabled by explicit admin confirmation.");
+  await page.evaluate(()=>{localStorage.removeItem("__checkoutWrites");sessionStorage.clear();});
+  await basket(["stale"]);await page.locator("#fulfillment").selectOption("Pickup");await page.waitForFunction(()=>!document.getElementById("placeOrderBtn").disabled);
+  await page.locator("#customerName").fill("Fictional legacy buyer");await page.locator("#customerPhone").fill("08000000000");await page.locator("#placeOrderBtn").click();await page.waitForURL("**/order-success.html?order=order-1");
+  const pending=await page.evaluate(()=>JSON.parse(localStorage.getItem("__checkoutWrites")).find(w=>w.collection==="orders").data);
+  assert.equal(pending.total,200);assert.equal(pending.paymentReady,false);
+  await page.goto(base+"/payment.html?order=order-1");await page.waitForFunction(()=>document.getElementById("paymentStatusPill").textContent==="Awaiting confirmation");assert.equal(await page.locator("#paymentProofForm").isVisible(),false);
+  assert.equal(errors.length,0,errors.join("\n"));console.log("Mobile checkout acceptance: legacy ordinary request with payment locked, expired & pre-order hold, known-zone cold-chain gate, pickup, exact total, requested date and substitutions, atomic order/tracking, private notes, payment blocked then enabled by explicit admin confirmation.");
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -59,7 +59,7 @@ async function validateCart(cart){
     const snap=cache.get(productId),product=snap.exists()?snap.data():null;
     const key=JSON.stringify([productId,item.variantId||""]),previousQuantity=seen.get(key)||0;
     let checked;
-    try{checked=validateLine(product,item,previousQuantity);}catch(error){throw new Error(`${product?.name||item.name||"Product"}: ${error.message}`);}
+    try{checked=validateLine(product,item,previousQuantity,"request");}catch(error){throw new Error(`${product?.name||item.name||"Product"}: ${error.message}`);}
     seen.set(key,previousQuantity+checked.quantity);
     verified.push({...item,name:verifiedLineName(product,item),quantity:checked.quantity,price:checked.price,collection:productSection(product),coldChainRequired:checked.coldChainRequired});
   }

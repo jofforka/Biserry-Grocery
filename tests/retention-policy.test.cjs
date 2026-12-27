@@ -7,8 +7,8 @@ const products=[
   {id:"legacy",name:"Old flour",isActive:true,price:750,stock:5},
   {id:"paste",name:"Tomato paste",isActive:false,price:1000,stock:100}
 ];
-test("shopping planner lists only currently active exact orderable products and pack options",async()=>{
-  const {liveOptions,referenceOptions}=await p;const rows=liveOptions(products);assert.ok(referenceOptions(products).some(r=>r.productId==="legacy"&&r.availabilityLabel.includes("Reference")));assert.deepEqual(rows.map(r=>r.cartId),["rice","oil__small"]);assert.equal(rows[1].price,1000);assert.equal(rows[1].variantId,"small");
+test("shopping planner includes ordinary legacy packs for unpaid requests; special packs remain enquiries",async()=>{
+  const {liveOptions,referenceOptions}=await p;const rows=liveOptions(products);assert.ok(referenceOptions(products).some(r=>r.productId==="fish"));assert.ok(rows.find(r=>r.productId==="legacy").availabilityLabel.includes("before payment"));assert.deepEqual(rows.map(r=>r.cartId),["rice","oil__small","legacy"]);assert.equal(rows[1].price,1000);assert.equal(rows[1].variantId,"small");
 });
 test("recipe matching suggests current candidate packs without implicit substitutions",async()=>{
  const {liveOptions,matchIngredient}=await p;assert.equal(matchIngredient(liveOptions(products),["palm oil"]).length,1);assert.equal(matchIngredient(liveOptions(products),["tomato"]).length,0);

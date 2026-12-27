@@ -29,3 +29,5 @@ async function track(id){
 }
 form?.addEventListener("submit",e=>{e.preventDefault();track(input.value)});
 const id=new URLSearchParams(location.search).get("order");if(id){input.value=id;track(id)}
+
+const lastQuick=document.getElementById("lastOrderQuickLink");if(lastQuick){try{const id=JSON.parse(localStorage.getItem("biserryLastOrder")||"null")?.orderId;if(typeof id==="string"&&/^[A-Za-z0-9_-]{1,150}$/.test(id)){lastQuick.href="track-order.html?order="+encodeURIComponent(id);lastQuick.hidden=false;}}catch{}}

@@ -15,3 +15,9 @@ Public grocery storefront and authenticated operations workspace. Groceries & Pr
 GitHub Pages serves this static application. Production Firestore rules are tracked in `firestore.rules.v11.1-stability` and must be validated in the emulator and published separately before activating dependent features. No credentials, supplier price sheets, or partner secrets belong in this repository. Legacy AI product enrichment documentation is historical; it must not be used to auto-activate unverified stock.
 
 Run `node --test tests/*.test.cjs` and the browser and emulator suites in the Catalogue repository checks workflow. Synthetic fixtures are not real ordering, payment or physical fulfilment acceptance.
+
+## Connected customer journey
+
+Every public customer page has the same Home / Shop / My list / Cart / Orders navigation and an explicit safe contextual Back link. Regular active packs with an existing positive price and listed quantity can enter a normal unpaid order request, including legacy packs awaiting the next approved supplier snapshot. They are **not** treated as verified inventory; the admin approval and payment paths still require an exact approved catalogue revision, current price and available quantity, and confirmed fulfilment. Expired, preorder and explicit enquiry packs do not enter normal checkout. Special market requests share one editable on-device list, separate from the priced cart; sending it creates a private quotation request, not a paid order. No stock, price, supplier, customer or partner records are changed by the navigation release.
+
+Run the connected-journey browser suite as well as the earlier regression suites. The shared static customer shell can be regenerated with `python scripts/generate-customer-shell.py`.

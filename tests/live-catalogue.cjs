@@ -17,7 +17,7 @@ async function readActiveCatalogue(){
  return (await response.json()).filter(r=>r.document).map(r=>({id:r.document.name.split('/').at(-1),...Object.fromEntries(Object.entries(r.document.fields||{}).map(([k,v])=>[k,decode(v)]))}));
 }
 (async()=>{
- const {uniqueDisplayProducts,productSection,isFrozenProduct,productAvailability}=await import('../js/catalogue-sections.js');
+ const {uniqueDisplayProducts,productSection,isFrozenProduct,shoppingAvailability,canRequestOrder}=await import('../js/catalogue-sections.js');
  const active=await readActiveCatalogue();
  const browser=await chromium.launch({headless:true});const page=await browser.newPage({serviceWorkers:'block'});const report=[];fs.mkdirSync('live-check',{recursive:true});
  try{
@@ -45,9 +45,9 @@ async function readActiveCatalogue(){
    for(const card of rendered){
     const p=byId.get(card.id);assert.ok(p,'visible card must map to an active public record');
     const v=p.hasVariants?(p.variants||[]).find(v=>v.isActive!==false):null;
-    const availability=productAvailability(p,v);
+    const availability=shoppingAvailability(p,v);
     assert.ok(card.availability?.includes('availability-'+availability.kind),p.name);
-    if(availability.kind!=='confirmed')assert.notEqual(card.action,'Add to cart',p.name);
+    if(canRequestOrder(availability))assert.equal(card.action,'Add to cart',p.name);else assert.notEqual(card.action,'Add to cart',p.name);
    }
    report.push({source,activeRows:rows.length,collapsedAliases:rows.length-expected.length,visibleCards:rendered.length,nonConfirmed:rendered.filter(c=>!c.availability?.includes('availability-confirmed')).length});
    if(source==='fresh'){
