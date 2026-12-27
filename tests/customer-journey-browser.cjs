@@ -4,7 +4,7 @@ const fixture={products:{
  p1:{name:"Fresh Chicken",sku:"BIS-CHICKEN",category:"poultry",storefrontSection:"fresh",price:4500,stock:12,isActive:true,availabilityMode:"enquiry",hasVariants:true,variantLabel:"Pack",variants:[{id:"one",name:"1 kg",price:4500,stock:12,availabilityMode:"enquiry"},{id:"two",name:"2 kg",price:8800,stock:6,availabilityMode:"enquiry"}]},
  p2:{name:"Fresh Chicken Wings",category:"poultry",storefrontSection:"fresh",price:2800,stock:9,isActive:true,availabilityMode:"enquiry",packSize:"500 g"},
  rice:{name:"Rice",category:"grains",storefrontSection:"groceries",price:2000,stock:10,isActive:true,packSize:"1 kg"}
-},farmers_market_requests:{},orderTracking:{}};
+},farmers_market_requests:{},orderTracking:{},app_config:{biserry_product_ajo_v1:{planIds:["aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","11111111-2222-3333-4444-555555555555"]}}};
 const stub=`
 let state=JSON.parse(localStorage.getItem("__journeyFixture")||"null")||${JSON.stringify(fixture)};
 const save=()=>localStorage.setItem("__journeyFixture",JSON.stringify(state));
@@ -24,6 +24,16 @@ try{
 const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:"block"});
 const base="http://127.0.0.1:"+server.address().port;
 await page.route("**/js/firebase-service.js",r=>r.fulfill({contentType:"application/javascript",body:stub}));
+await page.route("https://ajoos-production.jayofforka.workers.dev/api/biserry/product-plan/*",r=>{
+ const planId=r.request().url().split("/").pop(),open=planId.startsWith("aaaa");
+ return r.fulfill({contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify({version:1,planId,commercialReady:true,category:"food",name:open?"Synthetic December basket":"Synthetic full basket",businessName:"Biserry",state:open?"open":"full",capacity:10,remaining:open?3:0,frequency:"monthly",targetKobo:10000000,regularTotalKobo:1010000,finalTotalKobo:1010000,installmentCount:10,firstDate:"2027-02-01",maturityDate:"2027-12-01",items:[{name:"Rice",quantity:"10 kg"}]})});
+});
+await page.goto(base+"/food-savings.html");await page.getByRole("heading",{name:"Synthetic December basket"}).waitFor();
+assert.equal(await page.getByRole("link",{name:"Join this plan on AjoOS →"}).count(),1);
+assert.equal(await page.getByRole("link",{name:"Join this plan on AjoOS →"}).getAttribute("href"),"https://ajoos-production.jayofforka.workers.dev/p/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+assert.ok(await page.getByText("Full · awaiting approvals").isVisible());
+assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("biserryCart")||"[]").length),0);
+
 await page.goto(base+"/shop.html?source=fresh&category=meat&q=chicken");
 await page.locator("[data-product-id=p1]").waitFor();await page.locator("[data-product-id=p1] select").selectOption("two");await page.locator("[data-product-id=p1]").getByRole("button",{name:"Add to list",exact:true}).click();
 assert.equal(await page.locator("[data-product-id=p1]").getByRole("button",{name:"View my list"}).count(),1);
@@ -60,7 +70,7 @@ assert.match(await page.locator("#customerBack").getAttribute("href"),/track-ord
 await page.locator("#customerBack").click();await page.waitForURL(/track-order\.html\?order=fixture-123/);
 for(const width of [320,390,768,1366]){
  await page.setViewportSize({width,height:844});
- for(const f of ["index.html","shop.html","shopping-planner.html","farmers-market.html","cart.html","checkout.html","account.html","track-order.html","payment.html","order-success.html","partners.html","shopping-help.html","dispatch.html","dispatch-track.html","offline.html"]){
+ for(const f of ["index.html","shop.html","shopping-planner.html","farmers-market.html","cart.html","checkout.html","account.html","track-order.html","payment.html","order-success.html","partners.html","shopping-help.html","dispatch.html","dispatch-track.html","offline.html","food-savings.html"]){
   await page.goto(base+"/"+f,{waitUntil:"domcontentloaded"});
   if(f!=="index.html")assert.ok(await page.locator("#customerBack").isVisible(),f+" back missing at "+width);
   if(width<=850)assert.ok(await page.locator(".customerBottomNav").isVisible(),f+" bottom missing at "+width);
@@ -69,6 +79,6 @@ for(const width of [320,390,768,1366]){
  }
 }
 await page.setViewportSize({width:390,height:844});await page.goto(base+"/index.html");await page.locator("#mobileMenuBtn").click();assert.ok(await page.locator("#mainNav").isVisible());await page.keyboard.press("Escape");assert.ok(!(await page.locator("#mainNav").isVisible()));
-console.log("Connected journey browser: two special enquiry products + exact pack/quantity → one price list → one quote, no quote-to-cart crossover; ordinary legacy item goes to cart; contextual back restores filters; order tracking back; all 15 customer pages at 320/390/768/1366 responsive.");
+console.log("Connected journey browser: two special enquiry products + exact pack/quantity → one price list → one quote, no quote-to-cart crossover; ordinary legacy item goes to cart; contextual back restores filters; order tracking back; all 16 customer pages at 320/390/768/1366 responsive.");
 }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

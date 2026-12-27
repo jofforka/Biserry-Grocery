@@ -32,6 +32,7 @@ function ensureOpsNav() {
     ["fresh-pricing.html","Fresh & Frozen pricing"],
     ["profitability.html","Basket economics"],
     ["partners.html","Partner marketplace"],
+    ["food-savings.html","Food savings / Product Ajo"],
     ["farmers-market.html","Market concierge"],
     ["orders.html","Orders"],
     ["payments.html","Payments"],

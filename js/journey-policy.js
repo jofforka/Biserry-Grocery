@@ -1,7 +1,7 @@
 /** Every back destination is an explicit, same-site shopping route. No history.go or untrusted redirect. */
-const pages=new Set(["index.html","shop.html","shopping-planner.html","farmers-market.html","cart.html","checkout.html","track-order.html","order-success.html","payment.html","account.html","partners.html","shopping-help.html","dispatch.html","dispatch-track.html","offline.html"]);
+const pages=new Set(["index.html","shop.html","shopping-planner.html","farmers-market.html","cart.html","checkout.html","track-order.html","order-success.html","payment.html","account.html","partners.html","shopping-help.html","dispatch.html","dispatch-track.html","offline.html","food-savings.html"]);
 const shopping=new Set(["index.html","shop.html","shopping-planner.html"]);
-const labels={"index.html":"Home","shop.html":"Shop","shopping-planner.html":"My list","farmers-market.html":"Price request","cart.html":"Cart","checkout.html":"Checkout","track-order.html":"Track order","account.html":"My account","partners.html":"Partner shops","shopping-help.html":"Help","dispatch.html":"Delivery service","dispatch-track.html":"Track delivery"};
+const labels={"index.html":"Home","shop.html":"Shop","shopping-planner.html":"My list","farmers-market.html":"Price request","cart.html":"Cart","checkout.html":"Checkout","track-order.html":"Track order","account.html":"My account","partners.html":"Partner shops","shopping-help.html":"Help","dispatch.html":"Delivery service","dispatch-track.html":"Track delivery","food-savings.html":"Save for food"};
 const validId=v=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(v)?v:"";
 function leaf(url){return url.pathname.split("/").pop()||"index.html"}
 export function safeRoute(raw,origin){
@@ -40,7 +40,7 @@ export function backRoute({url,origin,referrer="",lastShop="",lastBrowse=""}){
    case "checkout.html": href="cart.html";break;
    case "payment.html":case "order-success.html":href="track-order.html"+(order?"?order="+encodeURIComponent(order):"");break;
    case "farmers-market.html":href=routeFile(last)==="shopping-planner.html"?last:routeFile(previous)==="shopping-planner.html"&&previous.includes("#")?previous:"shopping-planner.html#requests";if(!href.includes("#"))href+="#requests";break;
-   case "partners.html":href=returnShop;break;
+   case "partners.html":case "food-savings.html":href=returnShop;break;
    case "track-order.html":href=routeFile(previous)==="account.html"?"account.html":"index.html";break;
    case "dispatch.html":href=order?"track-order.html?order="+encodeURIComponent(order):"index.html";break;
    case "dispatch-track.html":href="dispatch.html";break;
