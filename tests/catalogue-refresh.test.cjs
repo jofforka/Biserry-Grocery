@@ -92,3 +92,12 @@ test("an external item code can resolve a unique exact existing product name wit
  assert.equal(plan.updates[0].privateData.supplierItemCode,"PRIVATE-CODE");
  assert.equal(plan.updates[0].patch.sku,undefined);
 });
+test("explicit frozen preorder, dated snapshot and gross margin stay distinct from stock",async()=>{
+ const {parseSupplierList,planCatalogueRefresh}=await api;
+ const plan=planCatalogueRefresh(existing,parseSupplierList("name,option,category,wholesaleCost,available\nChicken,1 kg,frozen,500,Preorder"),{section:"fresh",markupPct:10,snapshotDate:"2026-12-26",validUntil:"2027-01-05",today:"2026-12-27"});
+ assert.deepEqual(plan.errors,[]);assert.equal(plan.updates[0].patch.category,"frozen");
+ assert.equal(plan.updates[0].patch.variants[0].availabilityMode,"preorder");
+ assert.equal(plan.updates[0].patch.stock,0);assert.equal(plan.updates[0].patch.availabilityMode,"preorder");assert.equal(plan.updates[0].patch.stockValidUntil,"2027-01-05");assert.equal(plan.matched[0].grossMarginPct,9.09);
+ assert.throws(()=>parseSupplierList("name,cost,marginPct\nChicken,500,10"),/Margin is not markup/);
+ assert.throws(()=>planCatalogueRefresh(existing,parseSupplierList("name,option,wholesaleCost\nChicken,1 kg,500"),{section:"fresh",markupPct:10,snapshotDate:"2027-01-01",today:"2026-12-27"}),/not later/);
+});

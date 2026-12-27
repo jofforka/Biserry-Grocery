@@ -1,6 +1,7 @@
 import { protectAdminPage } from "./admin-auth.js";
 import { db, collection, query, orderBy, limit, onSnapshot, doc, getDoc, setDoc, writeBatch, serverTimestamp } from "./firebase-service.js";
 import { BUSINESS } from "./firebase-config.js";
+import {validateOrderReview} from "./checkout-policy.js";
 protectAdminPage();
 
 const table=document.getElementById("paymentsTable"),summary=document.getElementById("paymentQueueSummary"),settingsForm=document.getElementById("paymentSettingsForm"),alertsBtn=document.getElementById("enablePaymentAlerts");
@@ -41,6 +42,14 @@ alertsBtn?.addEventListener("click",async()=>{
 });
 
 async function validateOrderCommercials(order){
+  if(order.paymentReady!==undefined){
+    if(order.paymentReady!==true)throw new Error("Availability and handover must be accepted before verifying payment.");
+    return validateOrderReview(order,{
+      getProduct:async id=>{const snap=await getDoc(doc(db,"products",id));return snap.exists()?snap.data():null},
+      getZone:async id=>{if(!id)return null;const snap=await getDoc(doc(db,"delivery_zones",id));return snap.exists()?snap.data():null}
+    });
+  }
+  // Preserve validation of existing orders created before the new approval gate.
   let expected=0;
   const cache=new Map();
   for(const item of order.items||[]){

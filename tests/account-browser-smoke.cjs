@@ -21,7 +21,7 @@ export const query=(col,...parts)=>({name:col.name,parts});
 export const doc=(db,name,id)=>({name,id});
 export const serverTimestamp=()=>({toMillis:()=>Date.now()});
 const customer={name:"Buyer One",phone:"08020000000",email:"buyer@example.com",defaultAddress:"Wuse 2",savedLists:[{name:"Old Monthly List",items:[{productId:"p1",variantId:null,name:"Old Rice",price:100,stock:10,quantity:3}]}]};
-const product={name:"Current Rice",isActive:true,hasVariants:false,price:150,stock:2,imageUrl:"assets/rice.jpg"};
+const product={name:"Current Rice",isActive:true,catalogueRevision:"reviewed-1",availabilityMode:"confirmed",hasVariants:false,price:150,stock:2,imageUrl:"assets/rice.jpg"};
 const order={customerUid:"buyer-1",customerName:"Buyer One",items:[{productId:"p1",variantId:null,name:"Old Rice",price:100,quantity:1}],total:100,paymentStatus:"Paid",orderStatus:"Delivered",createdAt:{seconds:20}};
 function snap(id,data){return{id,exists:()=>data!==undefined,data:()=>data};}
 export const getDoc=async ref=>{

@@ -4,7 +4,7 @@
 <meta name="apple-mobile-web-app-title" content="Biserry">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="assets/logo.png">
-<link rel="stylesheet" href="css/premium-v7.css?v=7.3">
+<link rel="stylesheet" href="css/premium-v7.css?v=7.3"><link rel="stylesheet" href="css/checkout-v2.css?v=20261227">
 </head><body><header class="topbar">
   <div class="brand">
     <img src="assets/logo.png" class="logo-img" alt="Biserry Groceries">
@@ -20,7 +20,30 @@
     
     <a href="track-order.html">Track Order</a><a class="btn small" href="https://wa.me/2348100584211" target="_blank" rel="noopener noreferrer">WhatsApp</a>
   </nav>
-</header><section class="pageHero compactHero"><span class="sectionLabel">Checkout</span><h2>Complete Your Order</h2><p>One quick form. Your order is saved immediately and you can track it from Biserry.</p></section><section class="checkout"><div class="checkoutGrid"><form id="checkoutForm" class="checkoutForm"><h2>Customer Details</h2><div class="grid2"><input id="customerName" required placeholder="Full name"><input id="customerPhone" required placeholder="Phone / WhatsApp"></div><select id="fulfillment"><option value="Delivery">Delivery</option><option value="Pickup">Pickup</option></select><select id="deliveryZone"><option value="">Select delivery region / zone</option></select><input id="deliveryAddress" placeholder="Full delivery address"><select id="paymentMethod"><option value="Transfer">Bank Transfer</option></select><div id="checkoutBankDetails" class="emptyState">Loading bank-transfer details…</div><textarea id="orderNote" placeholder="Order note or delivery instruction"></textarea><button class="btn" type="submit">Place Order</button><p class="formNote">Your order is with Biserry. Delivery may involve approved fulfilment and delivery partners.</p><p id="checkoutAccountNote" class="formNote">Your contact details are saved on this device to make your next checkout faster. <a href="account.html">Sign in</a> to save orders to My Biserry.</p></form><aside class="checkoutSummary"><h2>Order Summary</h2><div id="checkoutPreview" class="checkoutPreview"></div><div class="summaryLine"><span>Products</span><strong id="checkoutProductTotal">₦0</strong></div><div class="summaryLine"><span>Delivery</span><strong id="checkoutDeliveryFee">₦0</strong></div><div class="summaryLine"><span>Total</span><strong id="checkoutTotal">₦0</strong></div><a href="cart.html" class="btn outline" style="margin-top:12px">Back to Cart</a></aside></div></section><div id="cartToast" class="cartToast">Added to cart</div>
+</header><main class="checkoutPage">
+<section class="checkoutHeading"><span class="sectionLabel">Secure checkout</span><h2>Let’s get your shopping home.</h2><p>Review the items, request your preferred time, and place your order. Availability, timing and handover are confirmed by Biserry.</p></section>
+<section class="checkout"><div class="checkoutGrid">
+<form id="checkoutForm" class="checkoutForm">
+<fieldset><legend><span>1</span> Contact details</legend>
+<div class="grid2"><label for="customerName">Full name<input id="customerName" required maxlength="120" autocomplete="name" placeholder="Full name"></label><label for="customerPhone">Phone / WhatsApp<input id="customerPhone" type="tel" required maxlength="40" autocomplete="tel" placeholder="Phone / WhatsApp"></label></div>
+<label class="checkoutCheck"><input type="checkbox" id="rememberCustomer"> Remember my contact details on this device</label>
+<p id="checkoutAccountNote" class="formNote"><a href="account.html">Sign in</a> to save orders to My Biserry.</p></fieldset>
+<fieldset><legend><span>2</span> Delivery or pickup</legend>
+<label for="fulfillment">How would you like to receive your order?</label><select id="fulfillment"><option value="Delivery">Deliver to my address</option><option value="Pickup">Pickup from Biserry</option></select>
+<div id="deliveryFields"><label for="deliveryZone">Delivery region / zone</label><select id="deliveryZone"><option value="">Loading delivery zones…</option></select><p id="deliveryZoneNote" class="formNote" aria-live="polite">Delivery fees depend on the selected zone.</p>
+<label for="deliveryAddress">Delivery address</label><input id="deliveryAddress" maxlength="500" autocomplete="street-address" placeholder="Full delivery address"></div>
+<p id="pickupNote" class="checkoutNotice" hidden>Pick up from Biserry at Amac Market, Abuja. Please wait for collection instructions before travelling. No delivery fee.</p>
+<label for="timingMode">When would you prefer your order?</label><select id="timingMode"><option value="earliest">Earliest available</option><option value="scheduled">Request a specific date</option></select>
+<div id="scheduleFields" class="grid2" hidden><label for="requestedDate">Preferred date<input id="requestedDate" type="date"></label><label for="requestedWindow">Preferred time<select id="requestedWindow"><option value="anytime">Any time</option><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option></select></label></div>
+<p class="formNote">This is a request, not a reserved delivery or collection appointment. Biserry confirms timing before fulfilment.</p>
+<div id="coldChainPanel" class="checkoutNotice" hidden><strong>❄ Frozen food handover</strong><p id="coldChainNote" aria-live="polite"></p><label class="checkoutCheck"><input id="coldChainAck" type="checkbox"> I will be available to receive or collect the frozen items promptly, and understand that handover arrangements must be confirmed.</label></div></fieldset>
+<fieldset><legend><span>3</span> Availability & special instructions</legend>
+<label for="substitutionPreference">If an item becomes unavailable</label><select id="substitutionPreference"><option value="contact">Contact me before any replacement</option><option value="omit">No substitutes — contact me about unavailable items</option></select><p class="formNote">No substitutions or additional charges without your agreement. Your cart is checked again before submission. This check does not reserve stock. Biserry must confirm physical availability and handover before enabling payment.</p>
+<label for="orderNote">Additional instructions (optional)</label><textarea id="orderNote" maxlength="1000" placeholder="E.g. gate directions or preferences"></textarea></fieldset>
+<fieldset><legend><span>4</span> Payment</legend><label for="paymentMethod">Method</label><select id="paymentMethod"><option value="Transfer">Bank transfer</option></select><div id="checkoutBankDetails" class="checkoutNotice">Loading bank transfer information…</div><p class="formNote">An order request is not a stock reservation. Payment opens only after Biserry reviews availability and fulfilment. Product release remains locked until the transfer is verified.</p></fieldset>
+<div id="checkoutError" class="checkoutNotice checkoutError" role="alert" hidden></div><button id="placeOrderBtn" class="btn checkoutSubmit" type="submit" disabled>Submit order request</button><p class="formNote">Your order is with Biserry. Delivery may involve approved fulfilment and delivery partners.</p>
+</form><aside class="checkoutSummary"><h2>Order summary</h2><div id="checkoutPreview" class="checkoutPreview"></div><div class="summaryLine"><span>Products</span><strong id="checkoutProductTotal">₦0</strong></div><div class="summaryLine"><span>Delivery</span><strong id="checkoutDeliveryFee">Select zone</strong></div><div class="summaryLine checkoutGrandTotal"><span>Total</span><strong id="checkoutTotal">To be confirmed</strong></div><p class="formNote">All amounts are in Nigerian naira. No payment is collected on this page.</p><a href="cart.html" class="btn outline" style="margin-top:12px">Edit my cart</a><a href="https://wa.me/2348100584211" target="_blank" rel="noopener noreferrer" class="checkoutHelp">Need help or a special delivery?</a></aside>
+</div></section></main><div id="cartToast" class="cartToast">Added to cart</div>
 <button class="floatingCartBtn" id="floatingCartBtn" type="button">🛒<span id="floatingCartCount">0</span></button>
 <div class="miniCartOverlay" id="miniCartOverlay"></div>
 <aside class="miniCart" id="miniCart">
@@ -38,7 +61,7 @@
   <p><strong>Biserry Groceries</strong> — Amac Market, Abuja</p>
   <p>Phone/WhatsApp: +234 810 058 4211 • Instagram: @biserry_groceries</p>
   <p>Prices and availability may be confirmed before delivery.</p>
-</footer><script type="module" src="js/store.js?v=20261227-collections-v2"></script><script type="module" src="js/checkout.js?v=20260929-final"></script><script>
+</footer><script type="module" src="js/checkout.js?v=20261227-checkout-v2"></script><script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("service-worker.js").catch(console.warn);

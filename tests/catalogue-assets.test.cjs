@@ -30,17 +30,23 @@ test('107 verified catalogue photos retain exact bytes and dimensions at neutral
  }
  assert.equal(highResolution,80);
 });
-test('optimized hero banner remains responsive',()=>{
+test('optimized social preview remains available without a blocking homepage hero',()=>{
  const bytes=fs.readFileSync(path.join(root,'assets','hero-banner.png'));
  assert.equal(bytes.subarray(1,4).toString('ascii'),'PNG');
  assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[1600,900]);
  assert.ok(bytes.length>=500000&&bytes.length<=2500000);
- assert.match(fs.readFileSync(path.join(root,'index.html'),'utf8'),/assets\/hero-banner\.png\?v=20260925-enhanced/);
+ const home=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ assert.match(home,/og:image[^>]+assets\/hero-banner\.png/);
+ assert.doesNotMatch(home,/class="heroSlider"/);
 });
 test('customer asset and script cache version correctly rotate',()=>{
  const store=fs.readFileSync(path.join(root,'js','store.js'),'utf8');
  assert.match(store,/assets\/fresh-food\//);
- for(const page of ['index.html','shop.html','cart.html','checkout.html','farmers-market.html']){
-  assert.match(fs.readFileSync(path.join(root,page),'utf8'),/js\/store\.js\?v=20261227-collections-v2/,page);
+ assert.match(fs.readFileSync(path.join(root,'farmers-market.html'),'utf8'),/js\/market-concierge\.js\?v=20261227/);
+ for(const page of ['index.html','shop.html','cart.html']){
+  assert.match(fs.readFileSync(path.join(root,page),'utf8'),/js\/store\.js\?v=20261227-(?:collections-v2|premium-market)/,page);
  }
+ assert.match(fs.readFileSync(path.join(root,"checkout.html"),"utf8"),/js\/checkout\.js\?v=20261227-checkout-v2/);
+ assert.match(fs.readFileSync(path.join(root,"js","checkout.js"),"utf8"),/from "\.\/store\.js"/);
+ assert.doesNotMatch(fs.readFileSync(path.join(root,"checkout.html"),"utf8"),/src="js\/store\.js/);
 });

@@ -49,8 +49,11 @@ test("mobile workflow pages keep reachable navigation",()=>{
     const html=read(page);
     assert.match(html,/id=["']mobileMenuBtn["']/i,page+" missing mobile menu button");
     assert.match(html,/id=["']mainNav["']/i,page+" missing main nav");
-    if(["payment.html","track-order.html","dispatch.html","dispatch-track.html","account.html"].includes(page)){
+    if(["payment.html","track-order.html","dispatch.html","dispatch-track.html","account.html","farmers-market.html"].includes(page)){
       assert.match(html,/js\/mobile-nav\.js/i,page+" missing mobile-nav.js");
+    }else if(page==="checkout.html"){
+      assert.match(html,/js\/checkout\.js/i,page+" missing checkout module");
+      assert.match(read("js/checkout.js"),/from "\.\/store\.js"/,page+" missing shared store navigation");
     }else{
       assert.match(html,/js\/store\.js/i,page+" missing store mobile nav");
     }
@@ -80,7 +83,7 @@ test("public SEO pages have canonical URLs and private pages stay out of sitemap
 
 test("final service worker rotates cache and includes shared mobile/account assets",()=>{
   const sw=read("service-worker.js");
-  assert.match(sw,/biserry-groceries-v12-collections/);
+  assert.match(sw,/biserry-groceries-v13-market-readiness/);
   assert.match(sw,/\.\/js\/mobile-nav\.js/);
   assert.match(sw,/\.\/js\/customer-account\.js/);
   assert.match(sw,/\.\/js\/order-success\.js/);

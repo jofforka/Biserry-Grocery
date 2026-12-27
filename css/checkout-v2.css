@@ -1,0 +1,26 @@
+.checkoutPage { max-width:1180px; margin:0 auto; width:100%; }
+.checkoutHeading{padding:clamp(20px,4vw,42px) clamp(16px,4vw,40px) 6px}
+.checkoutHeading h2{font-size:clamp(26px,4vw,42px);letter-spacing:-.055em;margin:8px 0;color:#193d29}
+.checkoutHeading p{max-width:65ch;color:#526457;margin:0 0 10px}
+.checkoutPage .checkout{padding-top:12px}
+.checkoutPage .checkoutGrid{align-items:start;gap:18px}
+.checkoutPage .checkoutForm,.checkoutPage .checkoutSummary{border:1px solid #dce8e0;background:#fff;border-radius:20px;box-shadow:0 10px 28px #153f2010;min-width:0}
+.checkoutPage fieldset{border:0;padding:0 0 22px;margin:0 0 20px;border-bottom:1px solid #e3ece6;min-width:0}
+.checkoutPage legend{padding:0;font-size:1.18rem;font-weight:800;letter-spacing:-.025em;margin-bottom:15px;color:#193d29;display:flex;gap:8px;align-items:center}
+.checkoutPage legend span{display:inline-grid;place-items:center;border-radius:50%;background:#e6f3e8;color:#185b37;width:28px;height:28px;font-size:.85rem}
+.checkoutPage label:not(.checkoutCheck){display:block;color:#25412f;font-size:.88rem;font-weight:750;margin-top:9px}
+.checkoutPage label input,.checkoutPage label select{margin-top:5px}
+.checkoutPage input,.checkoutPage select,.checkoutPage textarea{box-sizing:border-box;max-width:100%;min-width:0;font-size:1rem}
+.checkoutPage input[type=date]{display:block;width:100%;min-height:48px}
+.checkoutPage .checkoutCheck{display:flex;gap:9px;align-items:flex-start;margin:12px 0;color:#253e2e;font-size:.9rem;font-weight:600;line-height:1.45}
+.checkoutPage .checkoutCheck input{width:20px!important;height:20px!important;min-width:20px;margin:0;padding:0;accent-color:#17683c}
+.checkoutNotice{padding:14px;border:1px solid #d7e6db;background:#f1f8f3;color:#22412f;border-radius:12px;margin:12px 0;font-size:.91rem;line-height:1.5}
+.checkoutNotice p{margin:7px 0}
+.checkoutError{border-color:#f2c1bf;background:#fff5f3;color:#8f241c;white-space:pre-line}
+.checkoutPage [hidden]{display:none!important}
+.checkoutPage .checkoutSummary{position:sticky;top:96px}
+.checkoutGrandTotal{border-top:1px solid #dce8e0;margin-top:10px;padding-top:14px;font-size:1.1rem}
+.checkoutSubmit{width:100%;min-height:52px;border-radius:12px;font-size:1.02rem}
+.checkoutSubmit:disabled{opacity:.55;cursor:not-allowed}
+.checkoutHelp{display:block;text-align:center;padding:14px;font-weight:700;font-size:.9rem;color:#195c38}
+@media(max-width:760px){.checkoutPage .checkoutSummary{position:static}.checkoutPage .grid2{grid-template-columns:1fr}.checkoutPage .checkoutGrid{gap:12px}.checkoutPage .checkoutForm,.checkoutPage .checkoutSummary{padding:16px;border-radius:16px}}

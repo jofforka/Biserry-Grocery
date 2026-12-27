@@ -8,7 +8,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,9 +30,19 @@ jobs:
       - name: Verify fresh pricing and private handoff browser flows
         run: PLAYWRIGHT_PATH="$RUNNER_TEMP/biserry-browser/node_modules/playwright" node tests/fresh-operations-browser.cjs
 
+      - name: Verify order approval and frozen checkout browser flows
+        run: PLAYWRIGHT_PATH="$RUNNER_TEMP/biserry-browser/node_modules/playwright" node tests/checkout-browser.cjs
+      - name: Verify customer planner and market quotes
+        run: PLAYWRIGHT_PATH="$RUNNER_TEMP/biserry-browser/node_modules/playwright" node tests/retention-browser.cjs
+      - name: Verify referral marketplace and commission desk
+        run: PLAYWRIGHT_PATH="$RUNNER_TEMP/biserry-browser/node_modules/playwright" node tests/partner-browser.cjs
+
+      - name: Verify private basket profitability estimator
+        run: PLAYWRIGHT_PATH="$RUNNER_TEMP/biserry-browser/node_modules/playwright" node tests/profitability-browser.cjs
+
   firestore-security:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,8 +54,10 @@ jobs:
           java-version: '21'
       - name: Install isolated rules and emulator dependencies
         run: npm install --prefix "$RUNNER_TEMP/biserry-rules" firebase-tools@13.35.1 firebase@12.6.0 @firebase/rules-unit-testing@5.0.0 --no-audit --no-fund
-      - name: Verify supplier and handoff privacy with Firestore emulator
+      - name: Verify supplier, market quote and handoff privacy with Firestore emulator
         env:
           FIRESTORE_TEST_DEPS: ${{ runner.temp }}/biserry-rules/node_modules
         run: |
-          "$RUNNER_TEMP/biserry-rules/node_modules/.bin/firebase" emulators:exec --project demo-biserry-collections --config firebase.rules-deploy.json --only firestore "node tests/firestore-collections.cjs"
+          "$RUNNER_TEMP/biserry-rules/node_modules/.bin/firebase" emulators:exec --project demo-biserry-collections --config firebase.rules-deploy.json --only firestore "node tests/firestore-collections.cjs && node tests/firestore-market.cjs"
+          "$RUNNER_TEMP/biserry-rules/node_modules/.bin/firebase" emulators:exec --project demo-biserry-partners --config firebase.rules-deploy.json --only firestore "node tests/firestore-partners.cjs"
+          "$RUNNER_TEMP/biserry-rules/node_modules/.bin/firebase" emulators:exec --project demo-biserry-checkout --config firebase.rules-deploy.json --only firestore "node tests/firestore-checkout.cjs"

@@ -14,57 +14,78 @@
 <meta property="og:url" content="https://biserrygrocery.com/">
 <meta property="og:image" content="https://biserrygrocery.com/assets/hero-banner.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="css/collections.css?v=20261227-1">
+<link rel="stylesheet" href="css/collections.css?v=20261227-premium-market">
 </head>
-<body>
+<body class="biserry-market">
 <header class="topbar">
   <div class="brand">
-    <img src="assets/logo.png" class="logo-img" alt="Biserry Groceries">
-    <div><h1>Biserry Groceries</h1><p>Fresh foodstuff • Delivery & Pickup Available</p></div>
+    <img src="assets/logo.png" class="logo-img" alt="" width="48" height="48">
+    <div><h1>Biserry Groceries</h1><p>Abuja • Delivery & pickup</p></div>
   </div>
   <button class="mobileMenuBtn" id="mobileMenuBtn" type="button" aria-label="Open navigation menu" aria-expanded="false">☰</button>
   <nav id="mainNav">
     <a href="index.html">Home</a>
     <a href="shop.html">Shop</a>
-    <a href="farmers-market.html">Farmers Market</a>
+    <a href="farmers-market.html">Market list</a>
+    <a href="shopping-planner.html">Plan &amp; save</a>
+    <a href="partners.html">Partners</a>
     <a href="cart.html" class="cartNavLink">Cart <span id="navCartCount" class="cartBadge">0</span></a>
-    <a href="checkout.html">Checkout</a>
-    
-    <a href="track-order.html">Track Order</a><a class="btn small" href="https://wa.me/2348100584211" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+
+
+    <a href="track-order.html">Track Order</a><a href="account.html">My Biserry</a><a class="btn small" href="https://wa.me/2348100584211" target="_blank" rel="noopener noreferrer">WhatsApp</a>
   </nav>
 </header>
-<section class="featuredSection homeCollections collectionShop"><div class="collectionHeading"><div><span class="sectionLabel">Welcome to Biserry</span><h2>What are you shopping for?</h2></div><a class="collectionCartLink" href="cart.html">View cart →</a></div><div class="catalogueSourceSwitch" role="group" aria-label="Choose shopping collection"><button class="catalogueSourceBtn active" data-source="groceries" type="button" aria-pressed="true"><span class="catalogueSourceIcon" aria-hidden="true">🛍</span><span><strong>Groceries &amp; Provisions</strong><small>Pantry &amp; everyday essentials</small></span><span class="collectionIndicator" aria-hidden="true"></span></button><button class="catalogueSourceBtn" data-source="fresh" type="button" aria-pressed="false"><span class="catalogueSourceIcon" aria-hidden="true">🌿</span><span><strong>Fresh Food</strong><small>Meat, fish &amp; produce</small></span><span class="collectionIndicator" aria-hidden="true"></span></button></div><div class="collectionListHeading"><h2 id="catalogueTitle">Groceries &amp; Provisions</h2><p id="catalogueIntro">Everyday provisions, pantry staples, drinks and household essentials.</p></div><div id="featuredGrid" class="productGrid compactGrid" aria-live="polite"><div class="skeletonCard"></div><div class="skeletonCard"></div><div class="skeletonCard"></div></div><div class="viewMoreProducts"><a href="shop.html?source=groceries" class="btn" id="viewCollectionLink">Explore all groceries</a></div></section>
-<section class="heroSlider" id="home">
-  <div class="heroSlide active" style="background-image:url('assets/hero-banner.png?v=20260925-enhanced')"><div class="heroOverlay"><span class="badge">Fresh • Affordable • Reliable</span><h2>Fresh Groceries, Foodstuff & Market Items Delivered to You</h2><p>Save time and avoid market stress. Shop everyday groceries, foodstuff, fresh produce, household essentials, and special market items directly from Biserry Groceries.</p><div class="heroActions"><a href="shop.html" class="btn">Shop Now</a><a href="farmers-market.html" class="btn outline lightOutline">Send Market List</a></div></div></div>
-  <div class="heroSlide" style="background-image:url('assets/rice.jpg')"><div class="heroOverlay"><span class="badge">Foodstuff & Grains</span><h2>Stock Your Kitchen Without Market Stress</h2><p>Order rice, beans, pasta, flour, garri, oil, spices, drinks, and household essentials in just a few taps.</p><div class="heroActions"><a href="shop.html?source=groceries&amp;category=grains" class="btn">Shop Foodstuff</a><a href="cart.html" class="btn outline lightOutline">View Cart</a></div></div></div>
-  <div class="heroSlide" style="background-image:url('assets/fresh-vegetables.jpg')"><div class="heroOverlay"><span class="badge">Farmers Market Concierge</span><h2>Can’t Find It? Send Us Your Market List</h2><p>Tell us the fresh items, bulk foodstuff, fruits, vegetables, meat, fish, or special requests you need. We will source and deliver them.</p><div class="heroActions"><a href="farmers-market.html" class="btn">Submit Market List</a><a href="shop.html" class="btn outline lightOutline">Browse Store</a></div></div></div>
-  <button class="heroArrow heroPrev" type="button">‹</button><button class="heroArrow heroNext" type="button">›</button><div class="heroDots" id="heroDots"></div>
+<main id="main">
+<section class="featuredSection homeCollections collectionShop" aria-labelledby="homeTitle">
+  <div class="collectionHeading"><div><span class="sectionLabel">Your neighbourhood supermarket</span><h2 id="homeTitle">Your essentials, one basket.</h2></div><a class="collectionCartLink" href="cart.html">View cart →</a></div>
+  <form class="marketSearch marketSearchHome" action="shop.html" method="get" role="search">
+    <input type="hidden" name="source" value="groceries" id="homeSearchSource">
+    <label class="marketSearchField" for="homeSearchInput"><span aria-hidden="true">⌕</span><input id="homeSearchInput" name="q" type="search" placeholder="Find rice, milk, chicken…" aria-label="Search products" required></label>
+    <button type="submit" class="marketSearchSubmit">Search</button>
+  </form>
+  <div class="catalogueSourceSwitch" role="group" aria-label="Choose shopping collection">
+    <button class="catalogueSourceBtn active" data-source="groceries" type="button" aria-pressed="true"><span class="catalogueSourceIcon" aria-hidden="true">🛒</span><span><strong>Groceries &amp; Provisions</strong><small>Pantry &amp; everyday essentials</small></span><span class="collectionIndicator" aria-hidden="true"></span></button>
+    <button class="catalogueSourceBtn" data-source="fresh" type="button" aria-pressed="false"><span class="catalogueSourceIcon" aria-hidden="true">❄</span><span><strong>Fresh &amp; Frozen</strong><small>Meat, fish, produce &amp; freezer</small></span><span class="collectionIndicator" aria-hidden="true"></span></button>
+  </div>
+  <nav class="homeDepartments" id="homeDepartments" aria-label="Shop by department">
+    <a class="departmentTile" href="shop.html?source=groceries&amp;category=grains"><span aria-hidden="true">🌾</span>Grains</a>
+    <a class="departmentTile" href="shop.html?source=groceries&amp;category=oil"><span aria-hidden="true">🫗</span>Oils</a>
+    <a class="departmentTile" href="shop.html?source=groceries&amp;category=spices"><span aria-hidden="true">🌶</span>Spices</a>
+    <a class="departmentTile" href="shop.html?source=groceries&amp;category=drinks"><span aria-hidden="true">🥤</span>Drinks</a>
+    <a class="departmentTile" href="shop.html?source=groceries&amp;category=household"><span aria-hidden="true">⌂</span>Household</a>
+  </nav>
+  <div class="collectionListHeading"><h2 id="catalogueTitle">Groceries &amp; Provisions</h2><p id="catalogueIntro">Everyday provisions, pantry staples, drinks and household essentials.</p></div>
+  <div id="featuredGrid" class="productGrid compactGrid" aria-live="polite"><div class="skeletonCard"></div><div class="skeletonCard"></div><div class="skeletonCard"></div></div>
+  <div class="viewMoreProducts"><a href="shop.html?source=groceries" class="btn" id="viewCollectionLink">Explore all groceries</a></div>
 </section>
-<section class="storeSteps"><div><span>1</span><h3>Shop Products</h3><p>Browse groceries, sizes and varieties.</p></div><div><span>2</span><h3>Send Market List</h3><p>Request items not listed in the store.</p></div><div><span>3</span><h3>Pickup or Delivery</h3><p>Checkout quickly and get support on WhatsApp.</p></div></section>
-<section class="trustSection"><div class="sectionHead"><div><span class="sectionLabel">Why Biserry?</span><h2>Shop with Confidence</h2><p>Built for easy foodstuff shopping, delivery and market sourcing.</p></div></div><div class="trustGrid"><div class="trustCard"><h3>Fresh Picks</h3><p>Products are carefully selected for quality.</p></div><div class="trustCard"><h3>Fast Ordering</h3><p>Pick items, add to cart, and checkout quickly.</p></div><div class="trustCard"><h3>Market Sourcing</h3><p>Send special market lists when items are not listed.</p></div><div class="trustCard"><h3>WhatsApp Support</h3><p>Get order confirmation and updates easily.</p></div></div></section>
-<section class="categorySection"><div class="sectionHead"><div><span class="sectionLabel">Shop by Category</span><h2>Browse Fast</h2><p>Choose a section and start shopping.</p></div></div><div class="categoryGrid"><a class="categoryCard" href="shop.html?source=groceries&amp;category=grains"><img src="assets/rice.jpg" onerror="this.src='assets/logo.png'"><strong>Grains</strong></a><a class="categoryCard" href="shop.html?category=oil"><img src="assets/vegetable-oil.jpg" onerror="this.src='assets/logo.png'"><strong>Oil</strong></a><a class="categoryCard" href="shop.html?category=spices"><img src="assets/tomato-paste.jpg" onerror="this.src='assets/logo.png'"><strong>Spices</strong></a><a class="categoryCard" href="shop.html?source=fresh&amp;category=fresh"><img src="assets/fresh-vegetables.jpg" onerror="this.src='assets/logo.png'"><strong>Fresh</strong></a><a class="categoryCard" href="shop.html?category=drinks"><img src="assets/beverages.jpg" onerror="this.src='assets/logo.png'"><strong>Drinks</strong></a><a class="categoryCard" href="shop.html?category=household"><img src="assets/household.jpg" onerror="this.src='assets/logo.png'"><strong>Household</strong></a></div></section>
-<section class="farmersMarket"><div class="farmersCopy"><span class="sectionLabel">Farmers Market</span><h2>Can’t find what you need?</h2><p>Send us your shopping list and we will source it from the market for you.</p><ul><li>Fresh vegetables and fruits</li><li>Bulk foodstuff</li><li>Meat, fish and special requests</li><li>Delivery to your address</li></ul><a href="farmers-market.html" class="btn">Submit Market List</a></div><div class="farmersCopy"><h2>Need help?</h2><p>Chat with Biserry Groceries on WhatsApp for product availability, delivery options or special requests.</p><a href="https://wa.me/2348100584211" target="_blank" rel="noopener noreferrer" class="btn outline">Chat on WhatsApp</a></div></section>
-<div id="cartToast" class="cartToast">Added to cart</div>
-<button class="floatingCartBtn" id="floatingCartBtn" type="button">🛒<span id="floatingCartCount">0</span></button>
+<section class="marketWays" aria-labelledby="marketWaysTitle"><div><span class="sectionLabel">Shop smarter with Biserry</span><h2 id="marketWaysTitle">Make every basket count.</h2><p>Plan what you need, save your regular items, or request a bigger order.</p></div><div class="marketWaysGrid"><a href="shopping-planner.html#basket"><span aria-hidden="true">▤</span><strong>Monthly basket</strong><small>Build a list around your budget.</small></a><a href="shopping-planner.html#meals"><span aria-hidden="true">◉</span><strong>Shop by meal</strong><small>Find ingredients for your next dish.</small></a><a href="shopping-planner.html#bulk"><span aria-hidden="true">▦</span><strong>Bulk &amp; share</strong><small>Request larger quantities together.</small></a><a href="shopping-planner.html#business"><span aria-hidden="true">▣</span><strong>Biserry Business</strong><small>Request recurring supply quotes.</small></a></div></section>
+<section class="marketConcierge" aria-labelledby="conciergeTitle">
+  <div class="marketConciergeCopy"><span class="sectionLabel">Market list concierge</span><h2 id="conciergeTitle">Can't find everything on your list?</h2><p>Send us your market list. We'll help confirm what can be sourced, its price and your delivery or pickup options before you commit.</p><a href="farmers-market.html" class="btn">Send your list →</a></div>
+  <div class="marketConciergeAside"><h3>How shopping works</h3><ol><li><strong>Build your basket.</strong> Choose the right pack size and quantity.</li><li><strong>Confirm your order.</strong> Check availability, price and fulfilment.</li><li><strong>Pickup or delivery.</strong> Follow the order and get support.</li></ol><a href="https://wa.me/2348100584211" target="_blank" rel="noopener noreferrer">Talk to Biserry ↗</a></div>
+</section>
+</main>
+<div id="cartToast" class="cartToast" role="status" aria-live="polite">Added to cart</div>
+<button class="floatingCartBtn" id="floatingCartBtn" type="button" aria-label="Open shopping cart">🛒<span id="floatingCartCount">0</span></button>
 <div class="miniCartOverlay" id="miniCartOverlay"></div>
-<aside class="miniCart" id="miniCart">
-  <div class="miniCartHeader"><div><h3>Your Cart</h3><p>Quick preview</p></div><button id="closeMiniCartBtn" type="button">×</button></div>
+<aside class="miniCart" id="miniCart" aria-label="Shopping cart" aria-hidden="true" inert>
+  <div class="miniCartHeader"><div><h3>Your Cart</h3><p>Quick preview</p></div><button id="closeMiniCartBtn" type="button" aria-label="Close cart">×</button></div>
   <div id="miniCartItems" class="miniCartItems"></div>
   <div class="miniCartFooter"><div class="summaryLine"><span>Total</span><strong id="miniCartTotal">₦0</strong></div><a href="cart.html" class="btn">Review Cart</a></div>
 </aside>
-<nav class="bottomNav">
-  <a href="index.html">🏠<span>Home</span></a>
-  <a href="shop.html">🔍<span>Shop</span></a>
-  <button id="bottomCartBtn" type="button">🛒<span>Cart</span><b id="bottomCartCount">0</b></button>
-  <a href="farmers-market.html">🌾<span>Market</span></a>
-  <a href="dispatch.html">🚚<span>Dispatch</span></a>
+<nav class="bottomNav" aria-label="Quick navigation">
+  <a href="index.html"><svg class="marketNavIcon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/></svg><span>Home</span></a>
+  <a href="shop.html"><svg class="marketNavIcon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Shop</span></a>
+  <button id="bottomCartBtn" type="button"><svg class="marketNavIcon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2 11h12l2-8H6"/><circle cx="9" cy="19" r="1.5"/><circle cx="18" cy="19" r="1.5"/></svg><span>Cart</span><b id="bottomCartCount">0</b></button>
+  <a href="farmers-market.html"><svg class="marketNavIcon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V8m6 13V3m6 18V8M6 11C2 11 2 7 2 6c4 0 4 3 4 5m6 0c5 0 5-4 5-5-4 0-5 2-5 5m6 4c4 0 4-3 4-5-4 0-4 3-4 5"/></svg><span>Market</span></a>
+  <a href="account.html"><svg class="marketNavIcon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-2.5a7.5 7.5 0 0 1 15 0V21"/></svg><span>Account</span></a>
 </nav>
 <footer>
+  <p class="marketFooterLinks"><a href="shopping-planner.html">Plan &amp; save</a> · <a href="farmers-market.html">Market concierge</a> · <a href="partners.html">Partner marketplace</a> · <a href="dispatch.html">Dispatch</a> · <a href="shopping-help.html">Shopping help</a> · <a href="account.html">My Biserry</a></p>
   <p><strong>Biserry Groceries</strong> — Amac Market, Abuja</p>
   <p>WhatsApp Support: +234 810 058 4211 • Orders: +234 811 810 3510 • Instagram: @biserry_groceries</p>
   <p>Prices and availability may be confirmed before delivery.</p>
 </footer>
-<script type="module" src="js/store.js?v=20261227-collections-v2"></script>
+<script type="module" src="js/store.js?v=20261227-premium-market"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
